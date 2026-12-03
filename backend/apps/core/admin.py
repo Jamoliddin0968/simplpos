@@ -1,0 +1,21 @@
+"""Django admin — texnik xizmat uchun. Asosiy boshqaruv web admin panelda."""
+
+from django.apps import apps
+from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+
+from apps.users.models import User
+
+
+@admin.register(User)
+class UserAdmin(BaseUserAdmin):
+    list_display = ["username", "full_name", "role", "is_active", "is_superuser"]
+    fieldsets = BaseUserAdmin.fieldsets + (("POS", {"fields": ["full_name", "phone", "role"]}),)
+
+
+for app_label in ["core", "users", "catalog", "inventory", "cashbox", "promotions", "sales", "customers", "suppliers"]:
+    for model in apps.get_app_config(app_label).get_models():
+        if admin.site.is_registered(model):
+            continue
+        field_names = [f.name for f in model._meta.fields][:8]
+        admin.site.register(model, type(f"{model.__name__}Admin", (admin.ModelAdmin,), {"list_display": field_names}))

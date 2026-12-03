@@ -1,0 +1,177 @@
+from django.contrib.auth import get_user_model
+from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.views import TokenObtainPairView
+
+from apps.core.utils import audit
+
+from .models import Permission, Role
+
+User = get_user_model()
+
+
+class PermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Permission
+        fields = ["id", "code", "name", "group"]
+
+
+class RoleSerializer(serializers.ModelSerializer):
+    permissions = serializers.SlugRelatedField(slug_field="code", many=True, queryset=Permission.objects.all(), required=False)
+    users_count = serializers.IntegerField(source="users.count", read_only=True)
+
+    class Meta:
+        model = Role
+        fields = ["id", "name", "max_discount_percent", "is_system", "permissions", "users_count"]
+        read_only_fields = ["is_system"]
+
+
+class UserSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, required=False, min_length=6)
+    pin = serializers.RegexField(r"^\d{4,8}$", write_only=True, required=False, allow_blank=True)
+    role_name = serializers.CharField(source="role.name", read_only=True, default=None)
+    has_pin = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            "id", "username", "full_name", "phone", "role", "role_name", "is_active", "is_superuser",
+            "last_login", "password", "pin", "has_pin",
+        ]
+        read_only_fields = ["is_superuser", "last_login"]
+
+    def get_has_pin(self, obj):
+        return bool(obj.pin_hash)
+
+    def validate(self, attrs):
+        if not self.instance and not attrs.get("password"):
+            raise serializers.ValidationError({"password": "Parol majburiy."})
+        return attrs
+
+    def _apply_secrets(self, user, password, pin):
+        if password:
+            user.set_password(password)
+        if pin is not None:
+            user.set_pin(pin)
+
+    def create(self, validated):
+        password, pin = validated.pop("password", None), validated.pop("pin", None)
+        user = User(**validated)
+        self._apply_secrets(user, password, pin)
+        user.save()
+        return user
+
+    def update(self, instance, validated):
+        password, pin = validated.pop("password", None), validated.pop("pin", None)
+        for k, v in validated.items():
+            setattr(instance, k, v)
+        self._apply_secrets(instance, password, pin)
+        instance.save()
+        return instance
+
+
+class MeSerializer(serializers.ModelSerializer):
+    role_name = serializers.CharField(source="role.name", read_only=True, default=None)
+    permissions = serializers.SerializerMethodField()
+    max_discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "full_name", "phone", "role", "role_name", "is_superuser", "permissions", "max_discount_percent"]
+
+    def get_permissions(self, obj):
+        return sorted(obj.permission_codes)
+
+
+class LoginSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        data["user"] = MeSerializer(self.user).data
+        audit(self.user, "login", self.user)
+        return data
+
+
+class LoginView(TokenObtainPairView):
+    serializer_class = LoginSerializer
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(MeSerializer(request.user).data)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        old, new = request.data.get("old_password", ""), request.data.get("new_password", "")
+        if not request.user.check_password(old):
+            return Response({"old_password": ["Joriy parol noto'g'ri."]}, status=status.HTTP_400_BAD_REQUEST)
+        if len(new) < 6:
+            return Response({"new_password": ["Kamida 6 ta belgi."]}, status=status.HTTP_400_BAD_REQUEST)
+        request.user.set_password(new)
+        request.user.save(update_fields=["password"])
+        return Response({"ok": True})
+
+
+def resolve_approver(username, pin):
+    """Menejer tasdig'i: username + PIN. Noto'g'ri bo'lsa ValidationError."""
+    if not username:
+        return None
+    user = User.objects.filter(username=username, is_active=True).first()
+    if not user or not user.check_pin(pin or ""):
+        raise serializers.ValidationError({"approver_pin": "Tasdiqlovchi login yoki PIN noto'g'ri."})
+    return user
+
+
+class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Permission.objects.all()
+    serializer_class = PermissionSerializer
+    pagination_class = None
+    required_perms = {"*": "role.manage"}
+
+
+class RoleViewSet(viewsets.ModelViewSet):
+    queryset = Role.objects.prefetch_related("permissions")
+    serializer_class = RoleSerializer
+    pagination_class = None
+    required_perms = {"list": "user.manage", "retrieve": "user.manage", "write": "role.manage"}
+
+    def perform_update(self, serializer):
+        audit(self.request.user, "update", serializer.instance, new=self.request.data)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.is_system:
+            from apps.core.exceptions import BusinessError
+
+            raise BusinessError("Tizim rolini o'chirib bo'lmaydi.")
+        instance.delete()
+
+
+class UserViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    queryset = User.objects.select_related("role").order_by("username")
+    serializer_class = UserSerializer
+    required_perms = {"*": "user.manage", "cashiers": "product.view"}
+    filterset_fields = ["role", "is_active"]
+    search_fields = ["username", "full_name", "phone"]
+
+    def perform_create(self, serializer):
+        user = serializer.save()
+        audit(self.request.user, "create", user)
+
+    def perform_update(self, serializer):
+        user = serializer.save()
+        audit(self.request.user, "update", user, new={k: v for k, v in self.request.data.items() if k not in ("password", "pin")})
+
+    @action(detail=False)
+    def cashiers(self, request):
+        """Kassir tanlash uchun qisqa ro'yxat."""
+        qs = User.objects.filter(is_active=True).order_by("full_name")
+        return Response([{"id": u.id, "username": u.username, "full_name": str(u)} for u in qs])

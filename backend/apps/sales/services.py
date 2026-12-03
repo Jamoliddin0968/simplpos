@@ -1,0 +1,422 @@
+"""Sotuv: hisoblash (quote), chek yaratish, bekor qilish, qaytarish."""
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.cashbox.models import PaymentMethod, Shift
+from apps.cashbox.services import require_open_shift
+from apps.catalog.models import PriceType, ProductPackage
+from apps.catalog.services import find_by_code, resolve_price
+from apps.core.exceptions import BusinessError
+from apps.core.models import DocumentSequence
+from apps.core.utils import ZERO, D, audit, r2, r3, vat_from_gross
+from apps.customers.models import Customer, CustomerTransaction
+from apps.customers.services import allocate_fifo, lock_customer, post_transaction
+from apps.inventory.models import StockMovement
+from apps.inventory.services import DocRef, deduct_fefo, lock_products, return_to_batch
+from apps.promotions.services import active_promotions, apply_line_promotions, best_receipt_promotion
+
+from .models import FiscalReceipt, Sale, SaleItem, SaleItemBatch, SaleItemMarking, SalePayment, SaleReturn, SaleReturnItem
+
+HUNDRED = Decimal("100")
+
+
+@dataclass
+class Line:
+    package: ProductPackage
+    quantity: Decimal
+    manual_discount: Decimal = ZERO
+    marking_codes: list[str] = field(default_factory=list)
+    # hisoblanadi
+    unit_price: Decimal = ZERO
+    promotion: object = None
+    promo_discount: Decimal = ZERO
+    discount: Decimal = ZERO
+    total: Decimal = ZERO
+    net_total: Decimal = ZERO  # chek chegirmasi ulushi ayrilgan
+    vat_amount: Decimal = ZERO
+
+    @property
+    def product(self):
+        return self.package.product
+
+    @property
+    def ratio(self):
+        return self.package.ratio
+
+    @property
+    def base_quantity(self):
+        return r3(self.quantity * self.package.ratio)
+
+    @property
+    def gross(self):
+        return r2(self.quantity * self.unit_price)
+
+
+@dataclass
+class Quote:
+    lines: list[Line]
+    price_type: PriceType
+    customer: Customer | None
+    subtotal: Decimal
+    items_discount: Decimal
+    receipt_promotion: object
+    receipt_discount: Decimal
+    total: Decimal
+    vat_amount: Decimal
+    needs_approval: bool
+
+
+def _parse_lines(items) -> list[Line]:
+    lines = []
+    for raw in items:
+        if raw.get("package_id"):
+            pkg = ProductPackage.objects.select_related("product__category", "product__unit").filter(
+                pk=raw["package_id"], is_active=True, product__is_active=True
+            ).first()
+            if not pkg:
+                raise BusinessError("Tovar qadog'i topilmadi.")
+            quantity = D(raw.get("quantity") or 1)
+        elif raw.get("barcode"):
+            scan = find_by_code(raw["barcode"])
+            pkg = scan.package
+            quantity = scan.quantity or D(raw.get("quantity") or 1)
+        else:
+            raise BusinessError("Har bir qatorda package_id yoki barcode bo'lishi kerak.")
+        quantity = r3(quantity)
+        if quantity <= 0:
+            raise BusinessError("Miqdor musbat bo'lishi kerak.")
+        if not pkg.product.unit.allow_fraction and not pkg.product.is_weighted and quantity != quantity.to_integral_value():
+            raise BusinessError(f"'{pkg.product.name}' kasr miqdorda sotilmaydi.")
+        lines.append(
+            Line(
+                package=pkg,
+                quantity=quantity,
+                manual_discount=r2(raw.get("discount_amount") or 0),
+                marking_codes=[c.strip() for c in raw.get("marking_codes") or [] if c and c.strip()],
+            )
+        )
+    if not lines:
+        raise BusinessError("Chek bo'sh.")
+    return lines
+
+
+def _check_discount(user, approver, manual, base) -> bool:
+    """True — tasdiq kerak bo'lgan chegirma."""
+    if manual <= 0:
+        return False
+    if manual > base:
+        raise BusinessError("Chegirma summadan katta bo'lishi mumkin emas.")
+    if not user.has_code("sale.discount") and not approver:
+        raise BusinessError("Chegirma berishga ruxsatingiz yo'q.")
+    pct = manual * HUNDRED / base if base else HUNDRED
+    return pct > user.max_discount_percent
+
+
+def calculate(*, user, items, customer_id=None, receipt_discount=ZERO, approver=None) -> Quote:
+    customer = Customer.objects.select_related("price_type").filter(pk=customer_id, is_active=True).first() if customer_id else None
+    if customer_id and not customer:
+        raise BusinessError("Mijoz topilmadi.")
+    price_type = (customer.price_type if customer and customer.price_type_id else None) or PriceType.default()
+    lines = _parse_lines(items)
+    for line in lines:
+        line.unit_price = resolve_price(line.package, price_type, line.quantity)
+    apply_line_promotions(lines, promos := active_promotions())
+
+    needs_approval = False
+    for line in lines:
+        after_promo = line.gross - line.promo_discount
+        needs_approval |= _check_discount(user, approver, line.manual_discount, after_promo) if line.manual_discount else False
+        line.discount = r2(line.promo_discount + line.manual_discount)
+        line.total = r2(line.gross - line.discount)
+
+    subtotal = r2(sum((l.gross for l in lines), ZERO))
+    items_discount = r2(sum((l.discount for l in lines), ZERO))
+    after_items = subtotal - items_discount
+    receipt_promo, promo_disc = best_receipt_promotion(after_items, promos)
+    manual_receipt = r2(receipt_discount)
+    if manual_receipt:
+        needs_approval |= _check_discount(user, approver, manual_receipt, after_items - promo_disc)
+    receipt_total_disc = r2(promo_disc + manual_receipt)
+    total = r2(after_items - receipt_total_disc)
+    if total < 0:
+        raise BusinessError("Chek summasi manfiy bo'lib qoldi.")
+
+    # Chek chegirmasini qatorlarga proporsional taqsimlash (QQS va qaytarish uchun)
+    rest = receipt_total_disc
+    for idx, line in enumerate(lines):
+        if idx == len(lines) - 1:
+            share = rest
+        else:
+            share = r2(receipt_total_disc * line.total / after_items) if after_items else ZERO
+        rest -= share
+        line.net_total = r2(line.total - share)
+        line.vat_amount = vat_from_gross(line.net_total, line.product.vat_percent)
+
+    if needs_approval:
+        if not approver:
+            raise BusinessError("Chegirma limitdan oshdi — menejer tasdig'i kerak.", code="discount_approval_required")
+        if not approver.has_code("sale.discount_unlimited"):
+            raise BusinessError("Tasdiqlovchida chegirmani tasdiqlash ruxsati yo'q.")
+    return Quote(
+        lines=lines,
+        price_type=price_type,
+        customer=customer,
+        subtotal=subtotal,
+        items_discount=items_discount,
+        receipt_promotion=receipt_promo,
+        receipt_discount=receipt_total_disc,
+        total=total,
+        vat_amount=r2(sum((l.vat_amount for l in lines), ZERO)),
+        needs_approval=needs_approval,
+    )
+
+
+def _require_cashier(shift: Shift, user):
+    require_open_shift(shift)
+    active = shift.active_cashier
+    if active is None or active.id != user.id:
+        raise BusinessError("Bu smenada hozir boshqa kassir ishlayapti.")
+
+
+@transaction.atomic
+def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receipt_discount=ZERO,
+                approver=None, debt_due_date=None, note="") -> Sale:
+    shift = Shift.objects.select_for_update().get(pk=shift.pk)
+    _require_cashier(shift, user)
+    q = calculate(user=user, items=items, customer_id=customer_id, receipt_discount=receipt_discount, approver=approver)
+
+    # To'lovlar
+    methods = {m.id: m for m in PaymentMethod.objects.filter(is_active=True)}
+    pay_rows, paid = [], ZERO
+    for p in payments or []:
+        method = methods.get(int(p["payment_method_id"]))
+        if not method:
+            raise BusinessError("To'lov usuli topilmadi.")
+        amount = r2(p.get("amount") or 0)
+        if amount <= 0:
+            continue
+        received = r2(p["received_amount"]) if p.get("received_amount") not in (None, "") else None
+        change = ZERO
+        if method.type == PaymentMethod.Type.CASH and received is not None:
+            if received < amount:
+                raise BusinessError("Berilgan naqd summadan kam.")
+            change = r2(received - amount)
+        if method.requires_reference and not p.get("transaction_ref"):
+            raise BusinessError(f"'{method.name}' uchun tranzaksiya raqami kerak.")
+        pay_rows.append((method, amount, received, change, p.get("transaction_ref") or ""))
+        paid += amount
+    paid = r2(paid)
+    if paid > q.total:
+        raise BusinessError("To'lov chek summasidan oshib ketdi.")
+    debt = r2(q.total - paid)
+
+    customer = None
+    if debt > 0:
+        if not q.customer:
+            raise BusinessError("Nasiya uchun mijozni tanlang.")
+        if not user.has_code("sale.debt"):
+            raise BusinessError("Nasiya berishga ruxsatingiz yo'q.")
+        customer = lock_customer(q.customer.pk)
+        if customer.debt_limit is not None and customer.debt_balance + debt > customer.debt_limit:
+            if not (user.has_code("debt.limit_override") or (approver and approver.has_code("debt.limit_override"))):
+                raise BusinessError(
+                    f"Qarz limiti oshadi: limit {customer.debt_limit}, joriy qarz {customer.debt_balance}.",
+                    code="debt_limit_exceeded",
+                )
+        if not debt_due_date and customer.default_debt_days:
+            debt_due_date = timezone.localdate() + timedelta(days=customer.default_debt_days)
+
+    sale = Sale.objects.create(
+        number=DocumentSequence.next("sale"),
+        shift=shift,
+        cashier=user,
+        customer=q.customer,
+        price_type=q.price_type,
+        subtotal=q.subtotal,
+        items_discount=q.items_discount,
+        receipt_discount=q.receipt_discount,
+        receipt_promotion=q.receipt_promotion,
+        discount_approved_by=approver if q.needs_approval else None,
+        total_amount=q.total,
+        vat_amount=q.vat_amount,
+        paid_amount=paid,
+        debt_amount=debt,
+        debt_due_date=debt_due_date if debt > 0 else None,
+        note=note,
+    )
+
+    products = lock_products([l.product.id for l in q.lines])
+    for line in q.lines:
+        product = products[line.product.id]
+        if product.requires_marking:
+            need = int(line.quantity)
+            if len(line.marking_codes) != need:
+                raise BusinessError(f"'{product.name}' uchun {need} ta markirovka kodi skanerlanishi kerak.")
+        item = SaleItem.objects.create(
+            sale=sale,
+            product=product,
+            package=line.package,
+            quantity=line.quantity,
+            ratio=line.ratio,
+            base_quantity=line.base_quantity,
+            unit_price=line.unit_price,
+            discount_amount=line.discount,
+            promotion=line.promotion,
+            discount_approved_by=approver if (q.needs_approval and line.manual_discount) else None,
+            total=line.total,
+            net_total=line.net_total,
+            ikpu_code=product.ikpu_code,
+            ikpu_package_code=line.package.ikpu_package_code,
+            vat_percent=product.vat_percent,
+            vat_amount=line.vat_amount,
+        )
+        taken = deduct_fefo(product, line.base_quantity, mtype=StockMovement.Type.SALE, user=user, doc=DocRef("sale", sale.id, item.id))
+        cost = ZERO
+        for batch, part in taken:
+            SaleItemBatch.objects.create(sale_item=item, batch=batch, base_quantity=part, cost_price=batch.cost_price)
+            cost += part * batch.cost_price
+        item.cost_amount = r2(cost)
+        item.save(update_fields=["cost_amount"])
+        for code in line.marking_codes:
+            try:
+                with transaction.atomic():
+                    SaleItemMarking.objects.create(sale_item=item, marking_code=code)
+            except IntegrityError:
+                raise BusinessError(f"Markirovka kodi allaqachon sotilgan: {code}")
+
+    for method, amount, received, change, ref in pay_rows:
+        SalePayment.objects.create(
+            sale=sale, payment_method=method, amount=amount, received_amount=received, change_amount=change, transaction_ref=ref
+        )
+
+    if debt > 0:
+        post_transaction(customer, CustomerTransaction.Type.SALE_DEBT, debt, user=user, doc_type="sale", doc_id=sale.id)
+        allocate_fifo(customer)  # mijozda avans bo'lsa, darhol yopiladi
+
+    FiscalReceipt.objects.create(type=FiscalReceipt.Type.SALE, sale=sale, cash_register=shift.cash_register)
+    if q.needs_approval:
+        audit(approver, "approve_discount", sale, new={"cashier": user.id, "discount": str(q.items_discount + q.receipt_discount)})
+    return sale
+
+
+@transaction.atomic
+def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
+    sale = Sale.objects.select_for_update().select_related("shift").get(pk=sale.pk)
+    if sale.status != Sale.Status.COMPLETED:
+        raise BusinessError("Chek allaqachon bekor qilingan.")
+    if sale.shift.status != Shift.Status.OPEN:
+        raise BusinessError("Smena yopilgan — faqat qaytarish qilish mumkin.")
+    if sale.returns.exists():
+        raise BusinessError("Chek bo'yicha qaytarish qilingan — bekor qilib bo'lmaydi.")
+    if sale.debt_allocations.exists():
+        raise BusinessError("Nasiyaga to'lov taqsimlangan — avval to'lovni bekor qiling.")
+    items = list(sale.items.prefetch_related("batches__batch"))
+    products = lock_products([i.product_id for i in items])
+    for item in items:
+        for sib in item.batches.all():
+            return_to_batch(products[item.product_id], sib.batch, sib.base_quantity, mtype=StockMovement.Type.SALE_CANCEL,
+                            user=user, doc=DocRef("sale", sale.id, item.id))
+        item.markings.all().delete()
+    if sale.debt_amount > 0:
+        customer = lock_customer(sale.customer_id)
+        post_transaction(customer, CustomerTransaction.Type.SALE_CANCEL, -sale.debt_amount, user=user, doc_type="sale", doc_id=sale.id)
+    sale.status = Sale.Status.CANCELLED
+    sale.cancelled_by = user
+    sale.cancelled_at = timezone.now()
+    sale.cancel_reason = reason
+    sale.save()
+    if sale.fiscal_receipts.filter(type=FiscalReceipt.Type.SALE, status=FiscalReceipt.Status.SENT).exists():
+        FiscalReceipt.objects.create(type=FiscalReceipt.Type.REFUND, sale=sale, cash_register=sale.shift.cash_register)
+    audit(user, "cancel", sale, new={"reason": reason})
+    return sale
+
+
+@transaction.atomic
+def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=None, reason: str) -> SaleReturn:
+    shift = Shift.objects.select_for_update().get(pk=shift.pk)
+    require_open_shift(shift)
+    sale = Sale.objects.select_for_update().get(pk=sale.pk)
+    if sale.status != Sale.Status.COMPLETED:
+        raise BusinessError("Bekor qilingan chekdan qaytarib bo'lmaydi.")
+    if not items:
+        raise BusinessError("Qaytariladigan tovarlarni tanlang.")
+
+    sale_items = {i.id: i for i in SaleItem.objects.select_for_update().filter(sale=sale)}
+    products = lock_products([i.product_id for i in sale_items.values()])
+    ret = SaleReturn.objects.create(number=DocumentSequence.next("sale_return"), sale=sale, shift=shift, user=user, reason=reason)
+    total = vat_total = ZERO
+    for raw in items:
+        item = sale_items.get(int(raw["sale_item_id"]))
+        if not item:
+            raise BusinessError("Qator bu chekka tegishli emas.")
+        qty = r3(raw["quantity"])
+        available = item.quantity - item.returned_quantity
+        if qty <= 0 or qty > available:
+            raise BusinessError(f"'{item.product}' uchun qaytarish miqdori noto'g'ri (mavjud: {available}).")
+        line_net = item.net_total
+        if qty == available:  # yaxlitlash qoldig'ini oxirgi qaytarishga beramiz
+            already = sum((ri.amount for ri in item.return_items.all()), ZERO)
+            amount = r2(line_net - already)
+        else:
+            amount = r2(line_net * qty / item.quantity)
+        base_qty = r3(qty * item.ratio)
+        ri = SaleReturnItem.objects.create(
+            sale_return=ret, sale_item=item, quantity=qty, base_quantity=base_qty, amount=amount,
+            vat_amount=vat_from_gross(amount, item.vat_percent),
+        )
+        # Partiyalarga qaytarish
+        need, cost = base_qty, ZERO
+        for sib in item.batches.select_related("batch").order_by("-id"):
+            if need <= 0:
+                break
+            part = min(sib.base_quantity - sib.returned_quantity, need)
+            if part <= 0:
+                continue
+            return_to_batch(products[item.product_id], sib.batch, part, mtype=StockMovement.Type.SALE_RETURN,
+                            user=user, doc=DocRef("sale_return", ret.id, ri.id))
+            sib.returned_quantity += part
+            sib.save(update_fields=["returned_quantity"])
+            cost += part * sib.cost_price
+            need -= part
+        ri.cost_amount = r2(cost)
+        ri.save(update_fields=["cost_amount"])
+        # Markirovka
+        if item.product.requires_marking:
+            codes = [c.strip() for c in raw.get("marking_codes") or []]
+            if len(codes) != int(qty):
+                raise BusinessError(f"'{item.product}' uchun {int(qty)} ta markirovka kodi kerak.")
+            updated = item.markings.filter(marking_code__in=codes, sale_return_item__isnull=True).update(sale_return_item=ri)
+            if updated != len(codes):
+                raise BusinessError("Markirovka kodlari bu chekdagi kodlarga mos emas.")
+        item.returned_quantity += qty
+        item.save(update_fields=["returned_quantity"])
+        total += amount
+        vat_total += ri.vat_amount
+
+    total = r2(total)
+    debt_reduction = min(total, sale.debt_remaining) if sale.debt_remaining > 0 else ZERO
+    refund = r2(total - debt_reduction)
+    refund_method = None
+    if refund > 0:
+        if not refund_method_id:
+            raise BusinessError("Pul qaytarish usulini tanlang.")
+        refund_method = PaymentMethod.objects.get(pk=refund_method_id)
+    ret.total_amount = total
+    ret.debt_reduction_amount = debt_reduction
+    ret.refund_amount = refund
+    ret.refund_method = refund_method
+    ret.vat_amount = r2(vat_total)
+    ret.save()
+    if debt_reduction > 0:
+        sale.debt_paid_amount += debt_reduction
+        sale.save(update_fields=["debt_paid_amount", "updated_at"])
+        customer = lock_customer(sale.customer_id)
+        post_transaction(customer, CustomerTransaction.Type.SALE_RETURN, -debt_reduction, user=user, doc_type="sale_return", doc_id=ret.id)
+    FiscalReceipt.objects.create(type=FiscalReceipt.Type.REFUND, sale=sale, sale_return=ret, cash_register=shift.cash_register)
+    audit(user, "return", sale, new={"return": ret.number, "total": str(total)})
+    return ret

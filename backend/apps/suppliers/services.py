@@ -1,0 +1,161 @@
+"""Ta'minot: kirimni qabul qilish, to'lov, qaytarish, hisob jurnali."""
+
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import Sum
+from django.utils import timezone
+
+from apps.catalog.models import PriceHistory, PriceType
+from apps.catalog.services import set_price
+from apps.core.exceptions import BusinessError
+from apps.core.models import DocumentSequence
+from apps.core.utils import ZERO, D, r2, r3
+from apps.inventory.models import Batch, StockMovement
+from apps.inventory.services import DocRef, _move, add_batch, lock_products
+
+from .models import Purchase, Supplier, SupplierPayment, SupplierReturn, SupplierTransaction
+
+
+def post_transaction(supplier: Supplier, ttype, amount, *, user, doc_type="", doc_id=None, note=""):
+    amount = r2(amount)
+    supplier.debt_balance = r2(supplier.debt_balance + amount)
+    supplier.save(update_fields=["debt_balance", "updated_at"])
+    return SupplierTransaction.objects.create(
+        supplier=supplier, type=ttype, amount=amount, balance_after=supplier.debt_balance,
+        document_type=doc_type, document_id=doc_id, user=user, note=note,
+    )
+
+
+def lock_supplier(pk) -> Supplier:
+    return Supplier.objects.select_for_update().get(pk=pk)
+
+
+def recalc_purchase(purchase: Purchase):
+    for item in purchase.items.select_related("package"):
+        item.base_quantity = r3(item.quantity * item.package.ratio)
+        item.total = r2(item.quantity * item.cost_price)
+        item.save(update_fields=["base_quantity", "total"])
+    purchase.total_amount = r2(D(purchase.items.aggregate(s=Sum("total"))["s"]))
+    purchase.save(update_fields=["total_amount", "updated_at"])
+
+
+@transaction.atomic
+def receive_purchase(purchase: Purchase, user) -> Purchase:
+    purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
+    if purchase.status != Purchase.Status.DRAFT:
+        raise BusinessError("Faqat qoralama kirim qabul qilinadi.")
+    items = list(purchase.items.select_related("package", "product"))
+    if not items:
+        raise BusinessError("Kirimda qator yo'q.")
+    recalc_purchase(purchase)
+    items = list(purchase.items.select_related("package", "product"))
+    products = lock_products([i.product_id for i in items])
+    retail = PriceType.default()
+    for item in items:
+        if item.package.product_id != item.product_id:
+            raise BusinessError("Qadoq boshqa tovarga tegishli.")
+        product = products[item.product_id]
+        base_cost = r2(item.cost_price / item.package.ratio)
+        add_batch(
+            product, item.base_quantity, base_cost,
+            source=Batch.Source.PURCHASE, mtype=StockMovement.Type.PURCHASE, user=user,
+            doc=DocRef("purchase", purchase.id, item.id), purchase_item=item,
+            batch_number=item.batch_number, expiry_date=item.expiry_date,
+        )
+        product.last_cost_price = base_cost
+        product.save(update_fields=["last_cost_price", "updated_at"])
+        if item.new_retail_price is not None:
+            set_price(
+                product.base_package, retail, item.new_retail_price, user=user,
+                source=PriceHistory.Source.PURCHASE, purchase=purchase,
+            )
+    purchase.status = Purchase.Status.RECEIVED
+    purchase.received_by = user
+    purchase.received_at = timezone.now()
+    purchase.save()
+    supplier = lock_supplier(purchase.supplier_id)
+    post_transaction(supplier, SupplierTransaction.Type.PURCHASE, purchase.total_amount, user=user, doc_type="purchase", doc_id=purchase.id)
+    return purchase
+
+
+@transaction.atomic
+def cancel_purchase(purchase: Purchase, user) -> Purchase:
+    """Qoralamani bekor qilish. Qabul qilingan kirim uchun — ta'minotchiga qaytarish qiling."""
+    purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
+    if purchase.status != Purchase.Status.DRAFT:
+        raise BusinessError("Qabul qilingan kirimni bekor qilib bo'lmaydi — ta'minotchiga qaytarish qiling.")
+    purchase.status = Purchase.Status.CANCELLED
+    purchase.save(update_fields=["status", "updated_at"])
+    return purchase
+
+
+@transaction.atomic
+def pay_supplier(supplier: Supplier, *, payment_method, amount, user, purchase=None, shift=None, note="") -> SupplierPayment:
+    amount = r2(amount)
+    if amount <= 0:
+        raise BusinessError("Summa musbat bo'lishi kerak.")
+    if purchase and purchase.supplier_id != supplier.id:
+        raise BusinessError("Kirim boshqa ta'minotchiga tegishli.")
+    supplier = lock_supplier(supplier.pk)
+    payment = SupplierPayment.objects.create(
+        number=DocumentSequence.next("supplier_payment"),
+        supplier=supplier, purchase=purchase, payment_method=payment_method, shift=shift,
+        amount=amount, paid_by=user, note=note,
+    )
+    post_transaction(supplier, SupplierTransaction.Type.PAYMENT, -amount, user=user, doc_type="supplier_payment", doc_id=payment.id)
+    return payment
+
+
+@transaction.atomic
+def cancel_supplier_payment(payment: SupplierPayment, user, reason="") -> SupplierPayment:
+    payment = SupplierPayment.objects.select_for_update().get(pk=payment.pk)
+    if payment.status != SupplierPayment.Status.ACTIVE:
+        raise BusinessError("To'lov allaqachon bekor qilingan.")
+    payment.status = SupplierPayment.Status.CANCELLED
+    payment.save(update_fields=["status", "updated_at"])
+    supplier = lock_supplier(payment.supplier_id)
+    post_transaction(supplier, SupplierTransaction.Type.PAYMENT_CANCEL, payment.amount, user=user, doc_type="supplier_payment", doc_id=payment.id, note=reason)
+    return payment
+
+
+@transaction.atomic
+def complete_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
+    sr = SupplierReturn.objects.select_for_update().get(pk=sr.pk)
+    if sr.status != SupplierReturn.Status.DRAFT:
+        raise BusinessError("Faqat qoralama yakunlanadi.")
+    items = list(sr.items.select_related("batch"))
+    if not items:
+        raise BusinessError("Hujjatda qator yo'q.")
+    products = lock_products([i.product_id for i in items])
+    total = ZERO
+    for item in items:
+        if item.batch.product_id != item.product_id:
+            raise BusinessError("Partiya boshqa tovarga tegishli.")
+        batch = Batch.objects.select_for_update().get(pk=item.batch_id)
+        item.cost_price = batch.cost_price
+        item.total = r2(item.base_quantity * batch.cost_price)
+        item.save(update_fields=["cost_price", "total"])
+        _move(products[item.product_id], batch, -item.base_quantity, StockMovement.Type.SUPPLIER_RETURN, user, DocRef("supplier_return", sr.id, item.id))
+        total += item.total
+    sr.total_amount = r2(total)
+    sr.status = SupplierReturn.Status.COMPLETED
+    sr.completed_at = timezone.now()
+    sr.save()
+    supplier = lock_supplier(sr.supplier_id)
+    post_transaction(supplier, SupplierTransaction.Type.RETURN, -sr.total_amount, user=user, doc_type="supplier_return", doc_id=sr.id)
+    return sr
+
+
+def statement(supplier: Supplier, date_from=None, date_to=None) -> dict:
+    qs = supplier.transactions.all()
+    opening = ZERO
+    if date_from:
+        opening = D(qs.filter(created_at__date__lt=date_from).aggregate(s=Sum("amount"))["s"])
+        qs = qs.filter(created_at__date__gte=date_from)
+    if date_to:
+        qs = qs.filter(created_at__date__lte=date_to)
+    rows = list(qs.values("id", "created_at", "type", "amount", "balance_after", "document_type", "document_id", "note"))
+    debit = sum((r["amount"] for r in rows if r["amount"] > 0), Decimal("0"))
+    credit = sum((-r["amount"] for r in rows if r["amount"] < 0), Decimal("0"))
+    return {"opening_balance": opening, "debit": debit, "credit": credit, "closing_balance": opening + debit - credit, "rows": rows}

@@ -1,0 +1,75 @@
+from decimal import Decimal
+
+import pytest
+from rest_framework.test import APIClient
+
+pytestmark = pytest.mark.django_db
+
+
+def client_for(user):
+    c = APIClient()
+    c.force_authenticate(user)
+    return c
+
+
+def test_login_returns_permissions(admin):
+    r = APIClient().post("/api/v1/auth/login/", {"username": "boss", "password": "x123456"}, format="json")
+    assert r.status_code == 200
+    assert "product.manage" in r.json()["user"]["permissions"]
+
+
+def test_cashier_cannot_manage_products_or_see_cost(cashier, shop):
+    c = client_for(cashier)
+    assert c.get("/api/v1/products/").status_code == 200
+    assert "last_cost_price" not in c.get("/api/v1/products/").json()["results"][0]
+    assert c.post("/api/v1/products/", {}, format="json").status_code == 403
+    assert c.get("/api/v1/reports/profit/").status_code == 403
+
+
+def test_product_create_with_packages_and_price_history(admin, seeded):
+    from apps.catalog.models import PriceType, Unit
+
+    c = client_for(admin)
+    pt = PriceType.default().id
+    payload = {
+        "name": "Pepsi 1L",
+        "unit": Unit.objects.get(short_name="dona").id,
+        "packages": [
+            {"name": "dona", "ratio": "1", "is_base": True, "barcodes": ["999001"], "prices": [{"price_type": pt, "price": "9000"}]},
+            {"name": "yashik", "ratio": "12", "is_base": False, "barcodes": ["999012"], "prices": [{"price_type": pt, "price": "100000"}]},
+        ],
+    }
+    r = c.post("/api/v1/products/", payload, format="json")
+    assert r.status_code == 201, r.content
+    pid = r.json()["id"]
+    pkgs = r.json()["packages"]
+    payload["packages"][0]["id"] = pkgs[0]["id"]
+    payload["packages"][1]["id"] = pkgs[1]["id"]
+    payload["packages"][0]["prices"][0]["price"] = "9500"
+    r = c.put(f"/api/v1/products/{pid}/", payload, format="json")
+    assert r.status_code == 200, r.content
+    hist = c.get(f"/api/v1/products/{pid}/price_history/").json()["results"]
+    assert {h["new_price"] for h in hist} >= {"9500.00"}
+    scan = c.get("/api/v1/products/scan/?code=999012").json()
+    assert scan["package_name"] == "yashik" and Decimal(str(scan["unit_price"])) == Decimal("100000")
+
+
+def test_sale_over_http_with_manager_pin(shop, cashier, manager, cash):
+    c = client_for(cashier)
+    pkg = shop["cola"].packages.get(is_base=True)
+    body = {
+        "shift_id": shop["shift"].id,
+        "items": [{"package_id": pkg.id, "quantity": "10", "discount_amount": "12000"}],
+        "payments": [{"payment_method_id": cash.id, "amount": "108000"}],
+    }
+    r = c.post("/api/v1/sales/", body, format="json")
+    assert r.status_code == 400 and r.json()["detail"].startswith("Chegirma limitdan")
+    body.update(approver_username="menejer", approver_pin="0000")
+    assert c.post("/api/v1/sales/", body, format="json").status_code == 400
+    body["approver_pin"] = "1234"
+    r = c.post("/api/v1/sales/", body, format="json")
+    assert r.status_code == 201, r.content
+    assert r.json()["total_amount"] == "108000.00"
+    # X-hisobot
+    rep = c.get(f"/api/v1/shifts/{shop['shift'].id}/report/").json()
+    assert rep["sales_count"] == 1

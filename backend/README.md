@@ -1,0 +1,46 @@
+# POS backend (Django + DRF)
+
+Ma'lumotlar modeli va biznes qoidalari: [`../docs/talablar-va-modellar.md`](../docs/talablar-va-modellar.md).
+
+## O'rnatish
+
+```powershell
+cd backend
+uv venv --python 3.12 .venv
+uv pip install --python .venv -r requirements.txt
+copy .env.example .env      # kerak bo'lsa DATABASE_URL ni PostgreSQL ga o'zgartiring
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py seed            # ruxsatlar, rollar, birliklar, to'lov usullari, kassa, admin (.env dagi SEED_ADMIN_*)
+.venv\Scripts\python manage.py seed --demo     # ixtiyoriy: demo tovarlar, mijozlar, ta'minotchilar
+.venv\Scripts\python manage.py runserver 8000
+```
+
+- API: `http://localhost:8000/api/v1/`
+- Swagger: `http://localhost:8000/api/docs/`
+- Django admin (texnik): `http://localhost:8000/admin/`
+
+## Testlar
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+## Tuzilma
+
+| App | Nima bor |
+|---|---|
+| `core` | Do'kon sozlamalari, hujjat raqamlari, audit jurnali, hisobotlar, `seed` buyrug'i |
+| `users` | Foydalanuvchi, rol, ruxsatlar (`permissions_catalog.py`), JWT login, PIN |
+| `catalog` | Kategoriya, birlik, tovar, qadoq, shtrix-kod, narx turlari/pog'onalari, narx tarixi, tarozi formati |
+| `inventory` | Partiyalar (FEFO), qoldiq jurnali, inventarizatsiya, hisobdan chiqarish |
+| `cashbox` | Kassa, to'lov usullari, smena (kassir almashishi, X/Z), kassa operatsiyalari, xarajatlar |
+| `promotions` | Aksiyalar: foiz, summa, N+M, chek summasi, komplekt |
+| `sales` | Chek, to'lovlar, markirovka, qaytarish, fiskal chek (integratsiya keyin) |
+| `customers` | Mijoz, nasiya to'lovi (FIFO), akt-sverka jurnali, eslatmalar |
+| `suppliers` | Ta'minotchi, kirim, to'lov, qaytarish, akt-sverka jurnali |
+
+Biznes logika `apps/*/services.py` da, API `apps/*/api.py` da. Har bir pul/qoldiq o'zgarishi bitta tranzaksiyada jurnal bilan birga yoziladi.
+
+## Ruxsatlar
+
+Har bir viewset'da `required_perms` lug'ati bor: `{"read": ..., "write": ..., "<action>": ...}`. Kodlar ro'yxati — `apps/users/permissions_catalog.py`. Superuser hamma narsaga ruxsatga ega.

@@ -1,0 +1,102 @@
+"""Aksiyalar: har bir qatorga eng foydali bitta aksiya, komplekt, chek summasiga chegirma."""
+
+from collections import defaultdict
+from decimal import Decimal
+
+from django.db.models import Q
+from django.utils import timezone
+
+from apps.core.utils import ZERO, D, r2
+
+from .models import Promotion
+
+HUNDRED = Decimal("100")
+
+
+def active_promotions():
+    now = timezone.now()
+    return list(
+        Promotion.objects.filter(is_active=True, starts_at__lte=now)
+        .filter(Q(ends_at__isnull=True) | Q(ends_at__gte=now))
+        .prefetch_related("items")
+    )
+
+
+def _category_chain(product) -> set[int]:
+    ids, cat = set(), product.category
+    while cat is not None:
+        ids.add(cat.id)
+        cat = cat.parent
+    return ids
+
+
+def _applies(promo: Promotion, product, cats: set[int]) -> bool:
+    return any(i.product_id == product.id or (i.category_id and i.category_id in cats) for i in promo.items.all())
+
+
+def _line_discount(promo: Promotion, line) -> Decimal:
+    gross = line.quantity * line.unit_price
+    if promo.type == Promotion.Type.PERCENT:
+        return r2(gross * promo.value / HUNDRED)
+    if promo.type == Promotion.Type.FIXED_AMOUNT:
+        return r2(min(promo.value * line.quantity, gross))
+    if promo.type == Promotion.Type.BUY_X_GET_Y and promo.buy_quantity and promo.free_quantity:
+        group = promo.buy_quantity + promo.free_quantity
+        free = (line.quantity // group) * promo.free_quantity
+        return r2(free * line.unit_price)
+    return ZERO
+
+
+def apply_line_promotions(lines, promos) -> None:
+    """Har bir `line` da: product, quantity, unit_price, base_quantity. Natija: line.promotion, line.promo_discount."""
+    item_promos = [p for p in promos if p.type in (Promotion.Type.PERCENT, Promotion.Type.FIXED_AMOUNT, Promotion.Type.BUY_X_GET_Y)]
+    for line in lines:
+        line.promotion, line.promo_discount = None, ZERO
+        cats = _category_chain(line.product)
+        for promo in item_promos:
+            if not _applies(promo, line.product, cats):
+                continue
+            disc = _line_discount(promo, line)
+            if disc > line.promo_discount:
+                line.promotion, line.promo_discount = promo, disc
+
+    # Komplekt: qatorlardagi oddiy aksiyalardan foydaliroq bo'lsa, o'rniga qo'llanadi.
+    for promo in (p for p in promos if p.type == Promotion.Type.BUNDLE):
+        parts = [i for i in promo.items.all() if i.product_id and i.quantity]
+        if not parts:
+            continue
+        by_product = defaultdict(list)
+        for line in lines:
+            by_product[line.product.id].append(line)
+        if any(p.product_id not in by_product for p in parts):
+            continue
+        count = min(
+            sum((l.base_quantity for l in by_product[p.product_id]), ZERO) // p.quantity for p in parts
+        )
+        if count <= 0:
+            continue
+        involved = [l for p in parts for l in by_product[p.product_id]]
+        regular = sum(
+            (p.quantity * (by_product[p.product_id][0].unit_price / by_product[p.product_id][0].ratio) for p in parts), ZERO
+        )
+        bundle_discount = r2((regular - promo.value) * count)
+        if bundle_discount <= sum((l.promo_discount for l in involved), ZERO):
+            continue
+        gross_total = sum((l.quantity * l.unit_price for l in involved), ZERO)
+        rest = bundle_discount
+        for idx, line in enumerate(involved):
+            share = rest if idx == len(involved) - 1 else r2(bundle_discount * line.quantity * line.unit_price / gross_total)
+            line.promotion, line.promo_discount = promo, min(share, r2(line.quantity * line.unit_price))
+            rest -= share
+
+
+def best_receipt_promotion(amount, promos):
+    best, best_disc = None, ZERO
+    for p in promos:
+        if p.type != Promotion.Type.RECEIPT_THRESHOLD or p.min_receipt_amount is None:
+            continue
+        if amount >= p.min_receipt_amount:
+            disc = r2(D(amount) * p.value / HUNDRED)
+            if disc > best_disc:
+                best, best_disc = p, disc
+    return best, best_disc

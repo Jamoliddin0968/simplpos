@@ -1,0 +1,246 @@
+"""Ombor: partiyalar, FEFO, qoldiq jurnali, inventarizatsiya, hisobdan chiqarish."""
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import F, Sum
+from django.utils import timezone
+
+from apps.catalog.models import Product
+from apps.core.exceptions import BusinessError
+from apps.core.models import DocumentSequence
+from apps.core.utils import ZERO, D, r2, r3
+
+from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff
+
+
+@dataclass
+class DocRef:
+    type: str
+    id: int
+    item_id: int | None = None
+
+
+def lock_products(product_ids) -> dict[int, Product]:
+    """Mahsulotlarni id tartibida bloklaydi (deadlock bo'lmasligi uchun)."""
+    ids = sorted(set(product_ids))
+    return {p.id: p for p in Product.objects.select_for_update().filter(id__in=ids).order_by("id")}
+
+
+def _move(product: Product, batch: Batch, quantity: Decimal, mtype: str, user, doc: DocRef) -> StockMovement:
+    """Partiya va tovar qoldig'ini o'zgartiradi va jurnalga yozadi. Product oldindan bloklangan bo'lishi kerak."""
+    quantity = r3(quantity)
+    new_remaining = batch.remaining_quantity + quantity
+    if new_remaining < 0:
+        raise BusinessError(f"'{product.name}' partiyasida yetarli qoldiq yo'q.")
+    batch.remaining_quantity = new_remaining
+    batch.save(update_fields=["remaining_quantity", "updated_at"])
+    product.stock_quantity = r3(product.stock_quantity + quantity)
+    if product.stock_quantity < 0:
+        raise BusinessError(f"'{product.name}' qoldig'i yetarli emas.")
+    product.save(update_fields=["stock_quantity", "updated_at"])
+    return StockMovement.objects.create(
+        product=product,
+        batch=batch,
+        type=mtype,
+        quantity=quantity,
+        balance_after=product.stock_quantity,
+        cost_price=batch.cost_price,
+        document_type=doc.type,
+        document_id=doc.id,
+        document_item_id=doc.item_id,
+        user=user,
+    )
+
+
+def add_batch(
+    product: Product,
+    quantity,
+    cost_price,
+    *,
+    source: str,
+    mtype: str,
+    user,
+    doc: DocRef,
+    purchase_item=None,
+    batch_number: str = "",
+    expiry_date=None,
+) -> Batch:
+    quantity = r3(quantity)
+    if quantity <= 0:
+        raise BusinessError("Miqdor musbat bo'lishi kerak.")
+    if product.track_expiry and not expiry_date:
+        raise BusinessError(f"'{product.name}' uchun yaroqlilik muddati majburiy.")
+    batch = Batch.objects.create(
+        product=product,
+        source=source,
+        purchase_item=purchase_item,
+        batch_number=batch_number or "",
+        expiry_date=expiry_date,
+        cost_price=r2(cost_price),
+        initial_quantity=quantity,
+        remaining_quantity=ZERO,
+        received_at=timezone.now(),
+    )
+    _move(product, batch, quantity, mtype, user, doc)
+    return batch
+
+
+def fefo_batches(product: Product):
+    return (
+        Batch.objects.select_for_update()
+        .filter(product=product, remaining_quantity__gt=0)
+        .order_by(F("expiry_date").asc(nulls_last=True), "received_at", "id")
+    )
+
+
+def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) -> list[tuple[Batch, Decimal]]:
+    """FEFO bo'yicha ayiradi. Qaytaradi: [(partiya, olingan miqdor), ...]."""
+    need = r3(quantity)
+    if need <= 0:
+        raise BusinessError("Miqdor musbat bo'lishi kerak.")
+    if product.stock_quantity < need:
+        raise BusinessError(
+            f"'{product.name}' qoldig'i yetarli emas: mavjud {product.stock_quantity}, kerak {need}."
+        )
+    taken: list[tuple[Batch, Decimal]] = []
+    for batch in fefo_batches(product):
+        if need <= 0:
+            break
+        part = min(batch.remaining_quantity, need)
+        _move(product, batch, -part, mtype, user, doc)
+        taken.append((batch, part))
+        need -= part
+    if need > 0:
+        raise BusinessError(f"'{product.name}' partiyalarida yetarli qoldiq yo'q.")
+    return taken
+
+
+def deduct_from_batch(batch: Batch, quantity, *, mtype: str, user, doc: DocRef):
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    product = lock_products([batch.product_id])[batch.product_id]
+    return _move(product, batch, -r3(quantity), mtype, user, doc)
+
+
+def return_to_batch(product: Product, batch: Batch, quantity, *, mtype: str, user, doc: DocRef):
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    return _move(product, batch, r3(quantity), mtype, user, doc)
+
+
+# ---------------- Hisobdan chiqarish ----------------
+
+
+@transaction.atomic
+def approve_write_off(write_off: WriteOff, user) -> WriteOff:
+    wo = WriteOff.objects.select_for_update().get(pk=write_off.pk)
+    if wo.status != WriteOff.Status.DRAFT:
+        raise BusinessError("Faqat qoralama holatidagi hujjat tasdiqlanadi.")
+    items = list(wo.items.select_related("batch"))
+    if not items:
+        raise BusinessError("Hujjatda qator yo'q.")
+    products = lock_products([i.product_id for i in items])
+    total = ZERO
+    for item in items:
+        if item.batch.product_id != item.product_id:
+            raise BusinessError("Partiya boshqa tovarga tegishli.")
+        product = products[item.product_id]
+        batch = Batch.objects.select_for_update().get(pk=item.batch_id)
+        item.cost_price = batch.cost_price
+        item.total = r2(item.quantity * batch.cost_price)
+        item.save(update_fields=["cost_price", "total"])
+        _move(product, batch, -item.quantity, StockMovement.Type.WRITE_OFF, user, DocRef("write_off", wo.id, item.id))
+        total += item.total
+    wo.status = WriteOff.Status.APPROVED
+    wo.approved_by = user
+    wo.approved_at = timezone.now()
+    wo.total_amount = r2(total)
+    wo.save()
+    return wo
+
+
+# ---------------- Inventarizatsiya ----------------
+
+
+@transaction.atomic
+def create_inventory(*, user, responsible_user, category=None, note="") -> Inventory:
+    return Inventory.objects.create(
+        number=DocumentSequence.next("inventory"),
+        category=category,
+        responsible_user=responsible_user,
+        created_by=user,
+        note=note,
+    )
+
+
+@transaction.atomic
+def start_inventory(inventory: Inventory) -> Inventory:
+    """Kutilgan qoldiq snapshot'ini oladi. Muddatli tovarlar partiya bo'yicha, qolganlari umumiy sanaladi."""
+    inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
+    if inv.status != Inventory.Status.DRAFT:
+        raise BusinessError("Inventarizatsiya allaqachon boshlangan.")
+    products = Product.objects.filter(is_active=True)
+    if inv.category_id:
+        products = products.filter(category_id__in=inv.category.descendant_ids())
+    lines = []
+    for p in products:
+        if p.track_expiry:
+            for b in p.batches.filter(remaining_quantity__gt=0):
+                lines.append(InventoryItem(inventory=inv, product=p, batch=b, expected_quantity=b.remaining_quantity, cost_price=b.cost_price))
+        else:
+            lines.append(InventoryItem(inventory=inv, product=p, expected_quantity=p.stock_quantity, cost_price=p.last_cost_price))
+    InventoryItem.objects.bulk_create(lines)
+    inv.status = Inventory.Status.COUNTING
+    inv.started_at = timezone.now()
+    inv.save()
+    return inv
+
+
+def _movements_since(product_id, batch_id, since) -> Decimal:
+    qs = StockMovement.objects.filter(product_id=product_id, created_at__gt=since).exclude(document_type="inventory")
+    if batch_id:
+        qs = qs.filter(batch_id=batch_id)
+    return D(qs.aggregate(s=Sum("quantity"))["s"])
+
+
+@transaction.atomic
+def complete_inventory(inventory: Inventory, user) -> Inventory:
+    inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
+    if inv.status != Inventory.Status.COUNTING:
+        raise BusinessError("Faqat sanalayotgan inventarizatsiya yakunlanadi.")
+    items = list(inv.items.filter(actual_quantity__isnull=False))
+    products = lock_products([i.product_id for i in items])
+    shortage = surplus = ZERO
+    for item in items:
+        product = products[item.product_id]
+        # Sanash paytidagi savdo/kirimlarni hisobga olish
+        expected_now = item.expected_quantity + _movements_since(item.product_id, item.batch_id, inv.started_at)
+        diff = r3(item.actual_quantity - expected_now)
+        item.difference = diff
+        item.difference_amount = r2(diff * item.cost_price)
+        item.save(update_fields=["difference", "difference_amount"])
+        if diff == 0:
+            continue
+        doc = DocRef("inventory", inv.id, item.id)
+        if diff < 0:
+            shortage += -item.difference_amount
+            if item.batch_id:
+                _move(product, Batch.objects.select_for_update().get(pk=item.batch_id), diff, StockMovement.Type.INVENTORY, user, doc)
+            else:
+                deduct_fefo(product, -diff, mtype=StockMovement.Type.INVENTORY, user=user, doc=doc)
+        else:
+            surplus += item.difference_amount
+            if item.batch_id:
+                _move(product, Batch.objects.select_for_update().get(pk=item.batch_id), diff, StockMovement.Type.INVENTORY, user, doc)
+            else:
+                add_batch(
+                    product, diff, product.last_cost_price,
+                    source=Batch.Source.INVENTORY_SURPLUS, mtype=StockMovement.Type.INVENTORY, user=user, doc=doc,
+                    expiry_date=None if not product.track_expiry else timezone.localdate(),
+                )
+    inv.status = Inventory.Status.COMPLETED
+    inv.completed_at = timezone.now()
+    inv.shortage_amount = r2(shortage)
+    inv.surplus_amount = r2(surplus)
+    inv.save()
+    return inv
