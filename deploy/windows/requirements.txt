@@ -1,0 +1,2 @@
+waitress==3.0.2
+whitenoise>=6.9,<7
