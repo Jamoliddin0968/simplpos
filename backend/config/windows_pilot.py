@@ -49,7 +49,7 @@ if __name__ == "__main__":
     from waitress import serve
 
     logging.basicConfig(
-        filename=Path(settings.BASE_DIR).parent / "logs" / "server.log",
+        filename=Path(os.environ.get("SIMPLPOS_LOG_FILE", Path(settings.BASE_DIR).parent / "logs" / "server.log")),
         level=logging.INFO,
         encoding="utf-8",
     )

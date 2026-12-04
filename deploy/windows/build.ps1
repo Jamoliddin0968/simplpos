@@ -1,7 +1,9 @@
 #requires -Version 5.1
 param(
     [string]$Python = 'python.exe',
-    [string]$Output = (Join-Path $PSScriptRoot 'out')
+    [string]$Output = (Join-Path $PSScriptRoot 'out'),
+    [switch]$StageOnly,
+    [switch]$LocalService
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Checked {
@@ -44,8 +46,10 @@ try {
 Push-Location (Join-Path $repo 'desktop_pos')
 try {
     Invoke-Checked 'flutter.bat' @('pub','get','--enforce-lockfile')
-    Invoke-Checked 'flutter.bat' @('build','windows','--release',
+    $flutterArgs = @('build','windows','--release',
         '--dart-define=SIMPLPOS_API_URL=http://127.0.0.1:8000/api/v1/')
+    if ($LocalService) { $flutterArgs += '--dart-define=SIMPLPOS_LOCAL_SERVICE=true' }
+    Invoke-Checked 'flutter.bat' $flutterArgs
     Copy-Item 'build\windows\x64\runner\Release' (Join-Path $stage 'cashier') -Recurse
 } finally {
     Pop-Location
@@ -53,6 +57,7 @@ try {
 foreach ($file in 'install.ps1','run-server.ps1','launch-cashier.ps1','backup.ps1','README.md') {
     Copy-Item (Join-Path $PSScriptRoot $file) $stage
 }
+if ($StageOnly) { return }
 $archive = "$stage.zip"
 Compress-Archive -LiteralPath $stage -DestinationPath $archive
 Write-Host "Pilot package: $archive"

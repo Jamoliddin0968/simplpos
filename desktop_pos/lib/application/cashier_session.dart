@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:simplpos_cashier/core/deployment.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/data/pos_api.dart';
@@ -22,12 +23,13 @@ class Cashier extends ChangeNotifier {
   bool _disposed = false;
   int _session = 0;
 
-  String get server =>
-      prefs.getString('api_url') ??
-      const String.fromEnvironment(
-        'SIMPLPOS_API_URL',
-        defaultValue: 'http://127.0.0.1:8000/api/v1/',
-      );
+  String get server => localServiceBuild
+      ? localApiUrl
+      : prefs.getString('api_url') ??
+            const String.fromEnvironment(
+              'SIMPLPOS_API_URL',
+              defaultValue: localApiUrl,
+            );
   bool can(String code) =>
       user?['is_superuser'] == true ||
       (user?['permissions'] as List?)?.contains(code) == true;

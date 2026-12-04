@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:simplpos_cashier/data/pos_api.dart';
+import 'package:simplpos_cashier/data/local_readiness.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
 import 'package:simplpos_cashier/application/checkout.dart';
 
@@ -32,3 +34,14 @@ final checkoutProvider = ChangeNotifierProvider.autoDispose
         scope.userId,
       );
     });
+
+final localReadinessProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  final deadline = DateTime.now().add(const Duration(seconds: 25));
+  while (ref.mounted && DateTime.now().isBefore(deadline)) {
+    if (await isLocalServerReady(client)) return true;
+    if (ref.mounted) await Future<void>.delayed(const Duration(seconds: 1));
+  }
+  return false;
+});

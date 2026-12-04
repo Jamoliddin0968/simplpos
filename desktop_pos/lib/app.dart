@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:simplpos_cashier/core/deployment.dart';
 
 import 'package:simplpos_cashier/presentation/shared/widgets.dart';
 import 'package:simplpos_cashier/presentation/screens/cashier_home.dart';
+import 'package:simplpos_cashier/presentation/screens/local_startup.dart';
 
 class SimplPosApp extends StatelessWidget {
   const SimplPosApp({super.key});
@@ -52,6 +54,6 @@ class SimplPosApp extends StatelessWidget {
         behavior: SnackBarBehavior.floating,
       ),
     ),
-    home: const CashierHome(),
+    home: localServiceBuild ? const LocalStartup() : const CashierHome(),
   );
 }

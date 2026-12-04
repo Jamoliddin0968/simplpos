@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/data/pos_api.dart';
+import 'package:simplpos_cashier/data/local_readiness.dart';
+import 'package:simplpos_cashier/presentation/screens/local_startup.dart';
 import 'package:simplpos_cashier/application/providers.dart';
 import 'package:simplpos_cashier/app.dart';
 import 'package:simplpos_cashier/domain/slip.dart';
@@ -37,6 +39,48 @@ const user = {
 };
 
 void main() {
+  test('local readiness requires the SimplPOS response', () async {
+    for (final (status, payload, expected) in [
+      (200, {'app': 'simplpos-local', 'ready': true}, true),
+      (200, {'app': 'another-local-service', 'ready': true}, false),
+      (503, {'app': 'simplpos-local', 'ready': false}, false),
+    ]) {
+      final client = MockClient((request) async {
+        expect(request.url.toString(), 'http://127.0.0.1:8000/_simplpos/ready');
+        return response(payload, status);
+      });
+      addTearDown(client.close);
+      expect(await isLocalServerReady(client), expected);
+    }
+  });
+
+  testWidgets(
+    'local startup shows a retry and opens cashier when the API recovers',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var attempts = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            preferencesProvider.overrideWithValue(prefs),
+            localReadinessProvider.overrideWith((ref) async => ++attempts > 1),
+          ],
+          child: const MaterialApp(home: LocalStartup()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Mahalliy SimplPOS serveri ishlamayapti.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Qayta urinish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kirish'), findsOneWidget);
+      expect(attempts, 2);
+    },
+  );
+
   test('API uses HTTPS outside loopback and resolves its prefix', () {
     expect(PosApi.parseBase('https://example.com').path, '/api/v1/');
     expect(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:simplpos_cashier/core/deployment.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
@@ -119,11 +120,13 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
             ),
             const SizedBox(height: 16),
             action('Kirish', busy ? null : loginNow, primary: true, height: 40),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: busy ? null : config,
-              child: const Text('Server sozlamalari'),
-            ),
+            if (!localServiceBuild) ...[
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: busy ? null : config,
+                child: const Text('Server sozlamalari'),
+              ),
+            ],
           ], width: 360),
         ),
       );
