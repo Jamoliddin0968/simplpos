@@ -32,12 +32,17 @@ class Sale(TimeStampedModel):
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.CharField(max_length=255, blank=True)
     note = models.TextField(blank=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["-id"]
         constraints = [
             models.CheckConstraint(
                 condition=Q(debt_amount=0) | Q(customer__isnull=False), name="debt_requires_customer"
+            ),
+            models.UniqueConstraint(
+                fields=["shift", "cashier", "idempotency_key"], name="sale_checkout_idempotency"
             ),
         ]
         indexes = [models.Index(fields=["customer", "status", "debt_due_date"])]

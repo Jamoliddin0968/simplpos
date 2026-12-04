@@ -18,6 +18,38 @@ def test_login_returns_permissions(admin):
     assert "product.manage" in r.json()["user"]["permissions"]
 
 
+def test_user_management_respects_delegated_roles(admin, cashier):
+    from apps.users.models import Permission, Role, User
+
+    role = Role.objects.create(name="User operator", max_discount_percent=5)
+    role.permissions.set([*cashier.role.permissions.all(), Permission.objects.get(code="user.manage")])
+    operator = User.objects.create_user("operator", password="testpass", role=role)
+    c = client_for(operator)
+    privileged_role = Role.objects.get(name="Admin")
+
+    assert c.patch(f"/api/v1/users/{admin.pk}/", {"full_name": "Changed"}, format="json").status_code == 403
+    assert c.patch(f"/api/v1/users/{cashier.pk}/", {"role": privileged_role.pk}, format="json").status_code == 403
+    assert c.patch(f"/api/v1/users/{cashier.pk}/", {"full_name": "Updated"}, format="json").status_code == 200
+
+
+def test_role_management_cannot_delegate_unheld_permissions(seeded):
+    from apps.users.models import Permission, Role, User
+
+    role = Role.objects.create(name="Role operator", max_discount_percent=5)
+    role.permissions.set(Permission.objects.filter(code__in=["role.manage", "product.view"]))
+    operator = User.objects.create_user("role-operator", password="testpass", role=role)
+    c = client_for(operator)
+    assert c.post("/api/v1/roles/", {
+        "name": "Excess privileges", "permissions": ["settings.manage"],
+    }, format="json").status_code == 403
+    assert c.post("/api/v1/roles/", {
+        "name": "Excess discount", "permissions": ["product.view"], "max_discount_percent": "6",
+    }, format="json").status_code == 403
+    assert c.post("/api/v1/roles/", {
+        "name": "Read only", "permissions": ["product.view"], "max_discount_percent": "5",
+    }, format="json").status_code == 201
+
+
 def test_cashier_cannot_manage_products_or_see_cost(cashier, shop):
     c = client_for(cashier)
     assert c.get("/api/v1/products/").status_code == 200

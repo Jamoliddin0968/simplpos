@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { errorText } from '../../lib/feedback'
 import { num } from '../../lib/format'
@@ -40,7 +40,6 @@ export function useCart(storageKey?: string) {
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [quoting, setQuoting] = useState(false)
-  const reqId = useRef(0)
 
   const payloadItems = useCallback(
     (ls: CartLine[] = lines) =>
@@ -66,7 +65,7 @@ export function useCart(storageKey?: string) {
       setQuoteError(null)
       return
     }
-    const id = ++reqId.current
+    let cancelled = false
     setQuoting(true)
     const t = setTimeout(async () => {
       try {
@@ -77,21 +76,24 @@ export function useCart(storageKey?: string) {
           approver_username: approver?.username || undefined,
           approver_pin: approver?.pin || undefined,
         })
-        if (id !== reqId.current) return
+        if (cancelled) return
         setQuote(data)
         setQuoteError(null)
       } catch (e) {
-        if (id !== reqId.current) return
+        if (cancelled) return
         setQuote(null)
         setQuoteError(errorText(e))
         if (isAxiosError(e) && approver && e.response?.status === 400 && JSON.stringify(e.response.data).includes('approver_pin')) {
           setApprover(null)
         }
       } finally {
-        if (id === reqId.current) setQuoting(false)
+        if (!cancelled) setQuoting(false)
       }
     }, 250)
-    return () => clearTimeout(t)
+    return () => {
+      clearTimeout(t)
+      cancelled = true
+    }
   }, [lines, customer, receiptDiscount, approver, payloadItems])
 
   const addScan = useCallback((s: ScanResult, weighted: boolean) => {
@@ -150,7 +152,7 @@ export function useCart(storageKey?: string) {
     setApprover,
     quote,
     quoteError,
-    quoting,
+    quoting: lines.length > 0 && quoting,
     needsApproval,
     missingMarkings,
     addScan,

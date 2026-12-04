@@ -169,7 +169,7 @@ def test_shift_close_expected_by_method(shop, cashier, cash, card, register):
     sell(shop, cashier, shop["cola"], 2, [{"payment_method_id": cash.id, "amount": 12000}, {"payment_method_id": card.id, "amount": 12000}])
     exp = expected_by_method(shift)
     assert exp[cash.id] == D("112000") and exp[card.id] == D("12000")
-    closed = close_shift(shift, cashier, {cash.id: D("111000"), card.id: D("12000")})
+    closed = close_shift(shift, cashier, {**exp, cash.id: D("111000")})
     assert closed.z_number == 1
     assert closed.closings.get(payment_method=cash).difference == D("-1000")
     assert open_shift(register, cashier).status == "open"

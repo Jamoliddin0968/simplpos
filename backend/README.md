@@ -19,6 +19,8 @@ copy .env.example .env      # kerak bo'lsa DATABASE_URL ni PostgreSQL ga o'zgart
 - Swagger: `http://localhost:8000/api/docs/`
 - Django admin (texnik): `http://localhost:8000/admin/`
 
+Serverni ishga tushirish uchun `SECRET_KEY` majburiy. Production muhitida mustaqil tasodifiy kalit belgilang. `.env.example` dagi qiymat lokal ishga tushirish uchun.
+
 ## Testlar
 
 ```powershell

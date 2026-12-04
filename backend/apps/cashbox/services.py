@@ -22,6 +22,12 @@ def require_open_shift(shift: Shift):
         raise BusinessError("Smena yopilgan.")
 
 
+def lock_open_shift(shift_id: int) -> Shift:
+    shift = Shift.objects.select_for_update().get(pk=shift_id)
+    require_open_shift(shift)
+    return shift
+
+
 @transaction.atomic
 def open_shift(cash_register: CashRegister, user, opening_cash=ZERO) -> Shift:
     register = CashRegister.objects.select_for_update().get(pk=cash_register.pk)
@@ -41,8 +47,7 @@ def open_shift(cash_register: CashRegister, user, opening_cash=ZERO) -> Shift:
 
 @transaction.atomic
 def change_cashier(shift: Shift, new_cashier, handover_cash=None) -> ShiftCashier:
-    shift = Shift.objects.select_for_update().get(pk=shift.pk)
-    require_open_shift(shift)
+    shift = lock_open_shift(shift.pk)
     now = timezone.now()
     active = shift.cashiers.filter(ended_at__isnull=True).first()
     if active:
@@ -107,8 +112,12 @@ def shift_report(shift: Shift) -> dict:
         count=Count("id"), total=Sum("total_amount"), refund=Sum("refund_amount")
     )
     methods = {m.id: m for m in PaymentMethod.objects.all()}
-    expected = expected_by_method(shift)
     closings = {c.payment_method_id: c for c in shift.closings.all()}
+    expected = (
+        {mid: closing.expected_amount for mid, closing in closings.items()}
+        if shift.status == Shift.Status.CLOSED
+        else expected_by_method(shift)
+    )
     return {
         "shift_id": shift.id,
         "cash_register": shift.cash_register.name,
@@ -150,12 +159,14 @@ def shift_report(shift: Shift) -> dict:
 
 
 @transaction.atomic
-def close_shift(shift: Shift, user, actual_amounts: dict[int, Decimal], note="") -> Shift:
-    shift = Shift.objects.select_for_update().get(pk=shift.pk)
-    require_open_shift(shift)
+def close_shift(shift: Shift, user, actual_amounts: dict[int | str, Decimal], note="") -> Shift:
+    shift = lock_open_shift(shift.pk)
     expected = expected_by_method(shift)
+    actual_by_method = {str(method_id): r2(value) for method_id, value in actual_amounts.items()}
+    if actual_by_method.keys() != {str(method_id) for method_id in expected}:
+        raise BusinessError("Hisobotdagi har bir to'lov usuli uchun haqiqiy summani kiriting.")
     for method_id, exp in expected.items():
-        actual = r2(actual_amounts.get(method_id, actual_amounts.get(str(method_id), exp)))
+        actual = actual_by_method[str(method_id)]
         ShiftClosing.objects.create(
             shift=shift, payment_method_id=method_id, expected_amount=exp, actual_amount=actual, difference=r2(actual - exp)
         )
@@ -176,6 +187,5 @@ def close_shift(shift: Shift, user, actual_amounts: dict[int, Decimal], note="")
 
 @transaction.atomic
 def cash_operation(shift: Shift, *, type, amount, reason, user) -> CashOperation:
-    shift = Shift.objects.select_for_update().get(pk=shift.pk)
-    require_open_shift(shift)
+    shift = lock_open_shift(shift.pk)
     return CashOperation.objects.create(shift=shift, type=type, amount=r2(amount), reason=reason, user=user)

@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,6 +13,22 @@ from apps.core.utils import audit
 from .models import Permission, Role
 
 User = get_user_model()
+
+
+def require_delegated_role(actor, *, codes, discount_limit):
+    if not actor.is_superuser and (
+        not set(codes).issubset(actor.permission_codes) or discount_limit > actor.max_discount_percent
+    ):
+        raise PermissionDenied("Siz ushbu rolni boshqara olmaysiz.")
+
+
+def require_role_access(actor, role):
+    if role is not None:
+        require_delegated_role(
+            actor,
+            codes=role.permissions.values_list("code", flat=True),
+            discount_limit=role.max_discount_percent,
+        )
 
 
 class PermissionSerializer(serializers.ModelSerializer):
@@ -28,6 +45,19 @@ class RoleSerializer(serializers.ModelSerializer):
         model = Role
         fields = ["id", "name", "max_discount_percent", "is_system", "permissions", "users_count"]
         read_only_fields = ["is_system"]
+
+    def validate(self, attrs):
+        actor = self.context["request"].user
+        require_role_access(actor, self.instance)
+        permissions = attrs.get("permissions")
+        if permissions is None:
+            permissions = self.instance.permissions.all() if self.instance else ()
+        require_delegated_role(
+            actor,
+            codes=(permission.code for permission in permissions),
+            discount_limit=attrs.get("max_discount_percent", self.instance.max_discount_percent if self.instance else 0),
+        )
+        return attrs
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -48,6 +78,12 @@ class UserSerializer(serializers.ModelSerializer):
         return bool(obj.pin_hash)
 
     def validate(self, attrs):
+        actor = self.context["request"].user
+        if self.instance is not None:
+            if not actor.is_superuser and (self.instance.is_superuser or self.instance.is_staff):
+                raise PermissionDenied("Siz ushbu foydalanuvchini boshqara olmaysiz.")
+            require_role_access(actor, self.instance.role)
+        require_role_access(actor, attrs.get("role"))
         if not self.instance and not attrs.get("password"):
             raise serializers.ValidationError({"password": "Parol majburiy."})
         return attrs
@@ -148,6 +184,7 @@ class RoleViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_destroy(self, instance):
+        require_role_access(self.request.user, instance)
         if instance.is_system:
             from apps.core.exceptions import BusinessError
 
