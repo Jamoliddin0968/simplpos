@@ -105,3 +105,25 @@ def test_sale_over_http_with_manager_pin(shop, cashier, manager, cash):
     # X-hisobot
     rep = c.get(f"/api/v1/shifts/{shop['shift'].id}/report/").json()
     assert rep["sales_count"] == 1
+
+
+def test_stock_balances_totals_and_cost_visibility(shop, admin, cashier):
+    """Umumiy qoldiqlar: har tovar qoldig'i + jami; tannarx faqat stock.view_cost bilan."""
+    url = "/api/v1/reports/stock-balances/"
+    data = client_for(admin).get(url).json()
+    rows = {r["name"]: r for r in data["results"]}
+    # Sut: 5 x 7000 + 5 x 8000; Cola: 24 x 9000 (conftest shop)
+    assert Decimal(rows["Sut"]["stock_quantity"]) == Decimal("10")
+    assert Decimal(rows["Sut"]["cost_value"]) == Decimal("75000")
+    assert Decimal(rows["Sut"]["retail_value"]) == Decimal("100000")
+    assert Decimal(data["summary"]["cost_value"]) == Decimal("75000") + Decimal("216000")
+    assert Decimal(data["summary"]["retail_value"]) == Decimal("100000") + Decimal("288000")
+    assert data["summary"]["in_stock"] == 2
+
+    only = client_for(admin).get(url, {"search": "Cola"}).json()
+    assert [r["name"] for r in only["results"]] == ["Cola"]
+    assert Decimal(only["summary"]["retail_value"]) == Decimal("288000")
+
+    hidden = client_for(cashier).get(url).json()  # kassirda stock.view_cost yo'q
+    assert hidden["summary"]["cost_value"] is None
+    assert all(r["cost_value"] is None for r in hidden["results"])

@@ -334,3 +334,101 @@ class StockReportView(ReportView):
                 for b in expiring[:500]
             ],
         })
+
+
+class StockBalanceView(ReportView):
+    """Har bir tovarning umumiy qoldig'i (barcha partiyalar) va jami ko'rsatkichlar.
+
+    Filtrlar: search, category, in_stock=1 (faqat qoldig'i borlar), low=1 (kam qolganlar), ordering.
+    Tannarx ustunlari faqat `stock.view_cost` ruxsati borlarga ko'rsatiladi.
+    """
+
+    perm = "product.view"
+    ORDERING = {"name", "-name", "stock_quantity", "-stock_quantity", "cost_value", "-cost_value",
+                "retail_value", "-retail_value"}
+
+    def get(self, request):
+        from django.db.models import OuterRef, Subquery
+
+        from apps.catalog.models import Product, ProductPrice
+        from apps.inventory.models import Batch
+
+        from .pagination import DefaultPagination
+
+        money = DecimalField(max_digits=20, decimal_places=2)
+        batch_value = (
+            Batch.objects.filter(product=OuterRef("pk"), remaining_quantity__gt=0)
+            .values("product")
+            .annotate(v=Sum(ExpressionWrapper(F("remaining_quantity") * F("cost_price"), output_field=money)))
+            .values("v")
+        )
+        retail = (
+            ProductPrice.objects.filter(package__product=OuterRef("pk"), package__is_base=True, price_type__is_default=True)
+            .order_by("min_quantity")
+            .values("price")[:1]
+        )
+        qs = (
+            Product.objects.filter(is_active=True)
+            .select_related("category", "unit")
+            .annotate(
+                cost_value=Coalesce(Subquery(batch_value, output_field=money), ZERO_DEC),
+                retail_price=Subquery(retail, output_field=money),
+            )
+            .annotate(
+                retail_value=Coalesce(
+                    ExpressionWrapper(F("stock_quantity") * F("retail_price"), output_field=money), ZERO_DEC
+                )
+            )
+        )
+        p = request.query_params
+        if p.get("search"):
+            s = p["search"].strip()
+            qs = qs.filter(Q(name__icontains=s) | Q(sku__icontains=s) | Q(packages__barcodes__barcode=s)).distinct()
+        if p.get("category"):
+            qs = qs.filter(category_id=p["category"])
+        if p.get("in_stock") in ("1", "true"):
+            qs = qs.filter(stock_quantity__gt=0)
+        if p.get("low") in ("1", "true"):
+            qs = qs.filter(min_stock__gt=0, stock_quantity__lt=F("min_stock"))
+
+        totals = qs.aggregate(cost=Sum("cost_value"), retail=Sum("retail_value"))
+        by_unit = list(
+            qs.filter(stock_quantity__gt=0).values("unit__short_name")
+            .annotate(quantity=Sum("stock_quantity"), products=Count("id")).order_by("-products")
+        )
+        show_cost = request.user.has_code("stock.view_cost")
+        summary = {
+            "products": qs.count(),
+            "in_stock": qs.filter(stock_quantity__gt=0).count(),
+            "out_of_stock": qs.filter(stock_quantity__lte=0).count(),
+            "low_stock": qs.filter(min_stock__gt=0, stock_quantity__lt=F("min_stock")).count(),
+            "retail_value": D(totals["retail"]),
+            "cost_value": D(totals["cost"]) if show_cost else None,
+            "by_unit": [
+                {"unit": u["unit__short_name"], "quantity": u["quantity"], "products": u["products"]} for u in by_unit
+            ],
+        }
+
+        ordering = p.get("ordering")
+        qs = qs.order_by(ordering if ordering in self.ORDERING else "name", "id")
+        paginator = DefaultPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        rows = [
+            {
+                "id": x.id,
+                "name": x.name,
+                "sku": x.sku,
+                "category_name": x.category.name if x.category else None,
+                "unit": x.unit.short_name,
+                "stock_quantity": x.stock_quantity,
+                "min_stock": x.min_stock,
+                "is_low": x.min_stock > 0 and x.stock_quantity < x.min_stock,
+                "retail_price": x.retail_price,
+                "retail_value": r2(x.retail_value),
+                "cost_value": r2(x.cost_value) if show_cost else None,
+            }
+            for x in page
+        ]
+        resp = paginator.get_paginated_response(rows)
+        resp.data["summary"] = summary
+        return resp
