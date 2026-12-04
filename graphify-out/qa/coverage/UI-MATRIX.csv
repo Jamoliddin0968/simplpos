@@ -1,0 +1,291 @@
+﻿Файл,Строка,Компонент,Подпись,События,Прямой браузерный сценарий
+admin/src/components/CrudPage.tsx,61,Button,{<EditOutlined />},onClick,Редактирование в восьми справочниках
+admin/src/components/CrudPage.tsx,65,Popconfirm,"""O'chirilsinmi?""",onConfirm,Подтверждение удаления в восьми справочниках
+admin/src/components/CrudPage.tsx,71,Button,{<DeleteOutlined />},,Кнопка удаления в восьми справочниках
+admin/src/components/CrudPage.tsx,87,Button,{<PlusOutlined />},onClick,Открытие формы создания в восьми справочниках
+admin/src/components/CrudPage.tsx,96,SearchBox,,onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/components/CrudPage.tsx,105,FormModal,{editing ? `${p.entity}: tahrirlash` : `${p.entity}: yangi`},onSubmit,"Создание, редактирование и валидация в восьми справочниках"
+admin/src/components/FormModal.tsx,53,Modal,{title},"onCancel, onOk",Закрытие и сохранение в проверенных формах
+admin/src/components/FormModal.tsx,68,Form,{typeof children === 'function' ? children(form) : children},onFinish,Отдельное действие в Chrome не зафиксировано
+admin/src/components/Page.tsx,26,Button,{<ArrowLeftOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/components/display.tsx,76,Card,{extra && <div style={{ marginTop: 4 }}>{extra}</div>},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/components/inputs.tsx,48,Input.Search,{placeholder},"onChange, onSearch",Отдельное действие в Chrome не зафиксировано
+admin/src/components/inputs.tsx,68,Select,{placeholder},onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/components/inputs.tsx,148,Select,,"onSearch, onChange",Отдельное действие в Chrome не зафиксировано
+admin/src/components/inputs.tsx,171,DatePicker.RangePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/components/shared.tsx,70,FormModal,{title},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/components/shared.tsx,109,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/layout/AppLayout.tsx,48,Menu,,"onOpenChange, onClick",Переход в каталог из мобильного меню
+admin/src/layout/AppLayout.tsx,73,div,{!collapsed && <span>POS Admin</span>},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/layout/AppLayout.tsx,103,Button,"""Menyu""",onClick,Открытие мобильного меню
+admin/src/layout/AppLayout.tsx,112,Button,{<ShoppingCartOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/layout/AppLayout.tsx,123,Button,{<LogoutOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Dashboard.tsx,62,StatCard,"""Qarzdorlar""",onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Dashboard.tsx,72,StatCard,"""Muddati o'tgan nasiya cheklari""",onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Dashboard.tsx,81,StatCard,"""Kam qolgan tovarlar""",onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Dashboard.tsx,90,StatCard,"""Muddati yaqin partiyalar""",onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Dashboard.tsx,118,a,Barchasi,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/Login.tsx,43,Form,,onFinish,Вход и отказ при неверном пароле
+admin/src/pages/Login.tsx,50,Button,Kirish,,Кнопка входа
+admin/src/pages/cash/CashOperations.tsx,27,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/CashOperations.tsx,33,InputNumber,"""Smena ID""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/CashOperations.tsx,34,Select,"""Turi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/CashOperations.tsx,56,FormModal,"""Kassa amaliyoti""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/CashRegisters.tsx,8,CrudPage,"""Kassalar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/ExpenseCategories.tsx,12,CrudPage,"""Xarajat turlari""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,28,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,35,SearchBox,"""Tavsif""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,36,RefSelect,"""Kategoriya""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,37,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,47,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,65,Popconfirm,"""Xarajat bekor qilinsinmi?""",onConfirm,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,75,Button,{<StopOutlined />},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Expenses.tsx,83,FormModal,"""Xarajat yozish""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/PaymentMethods.tsx,8,CrudPage,"""To'lov usullari""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,170,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,177,RefSelect,"""Kassa""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,178,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,189,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,209,Button,{<FileTextOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,214,Button,{<UserSwitchOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,218,Button,{<LockOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,228,FormModal,"""Smena ochish""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,251,FormModal,{`Kassirni almashtirish: smena #${changing?.id ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/cash/Shifts.tsx,270,FormModal,{`Smenani yopish: #${closing?.shift.id ?? ''} · ${closing?.shift.cash_register_name ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Categories.tsx,23,CrudPage,"""Kategoriyalar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Categories.tsx,31,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/PriceTypes.tsx,7,CrudPage,"""Narx turlari""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,132,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,136,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,251,Button,{<HistoryOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,256,Button,{<SaveOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,375,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,394,Radio,Asosiy qadoq,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ProductEdit.tsx,402,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,27,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,34,SearchBox,"""Nomi, SKU, PLU yoki shtrix-kod""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,35,RefSelect,"""Kategoriya""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,43,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,44,BoolSelect,"""Kam qolgan""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,45,BoolSelect,"""Qoldiq""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,59,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Products.tsx,99,Button,{<HistoryOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/ScaleFormats.tsx,10,CrudPage,"""Tarozi shtrix-kod formatlari""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/catalog/Units.tsx,8,CrudPage,"""O'lchov birliklari""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,35,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,82,Button,{<SwapOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,85,Button,{<EditOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,90,Button,{<DollarOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,135,FormModal,"""Mijozni tahrirlash""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,149,PaymentModal,{`Qarz to'lovi: ${c.full_name}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerDetail.tsx,160,FormModal,"""Balansni tuzatish""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,27,SearchBox,"""Raqam, mijoz, telefon""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,28,RemoteSelect,"""Mijoz""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,37,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,47,DateRangeFilter,"{!customerId && (           <>             <SearchBox onSearch={t.setSearch} placeholder=""Raqam, mijoz, telefon"" />     ",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,60,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,73,Link,{x.sale_number},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,91,Button,{<StopOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/CustomerPayments.tsx,98,FormModal,{`To'lovni bekor qilish: ${cancelling?.number ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,24,CrudPage,"""Mijozlar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,34,BoolSelect,"""Qarz""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,35,BoolSelect,"""Muddat""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,42,RefSelect,"""Narx turi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,43,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,52,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,76,Button,{<DollarOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/customers/Customers.tsx,86,PaymentModal,{`Qarz to'lovi: ${paying?.full_name ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,81,Modal,"""Tovar qidirish (F2)""",onCancel,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,89,Button,{pkg.name}  {num(pkg.ratio) !== 1 && `(${fmtQty(pkg.ratio)})`},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,93,Button,Orqaga,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,100,Input.Search,"""Nomi, artikul yoki PLU""","onChange, onPressEnter",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,170,Modal,{`Markirovka: ${line.product_name}`},"onCancel, onOk",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,187,Input,"""Kodni skanerlang""","onChange, onPressEnter",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,193,a,o'chirish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,208,FormModal,"""Menejer tasdig'i""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,242,Modal,"""Mijoz (F4)""",onCancel,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,243,RemoteSelect,"""Ism yoki telefon""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,264,Button,Mijozsiz,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,265,Button,Yangi mijoz,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,268,FormModal,"""Yangi mijoz""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,354,Modal,"""Qaytarish (chek bo'yicha)""",onCancel,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,364,Button,Yopish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,369,Button,Bekor,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,370,Button,Qaytarishni rasmiylashtirish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,398,Input,"""Chek raqami (masalan S-000012 yoki 12)""","onChange, onPressEnter",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,406,Button,Topish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,434,InputNumber,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,448,Input.TextArea,"""Qaytariladigan markirovka kodlari (har birini skanerlang)""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,460,PaymentMethodSelect,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,464,Input,"""Masalan: sifatsiz""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,488,FormModal,"""Kassa kirim / chiqim""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,529,FormModal,"""Mijozdan qarz to'lovi""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Dialogs.tsx,540,RemoteSelect,"""Qarzdor mijozni qidiring""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,140,Modal,"""To'lov""",onCancel,Открытие оплаты
+admin/src/pages/pos/PaymentDialog.tsx,150,Button,Bekor (Esc),onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,151,Button,{debt > 0 ? `Nasiya bilan yakunlash` : 'Yakunlash'} (Enter),onClick,Оплата и повтор после потери ответа
+admin/src/pages/pos/PaymentDialog.tsx,163,div,"{cashMethod && (           <Row gutter={12} align=""middle"" style={{ marginBottom: 8 }}>             <Col span={8}>      ",onKeyDown,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,184,Button,Hammasi naqd,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,186,Button,Hammasi {m.name},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,198,MoneyInput,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,208,MoneyInput,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,212,Input,"""Tranzaksiya raqami""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/PaymentDialog.tsx,230,DatePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,101,Button,{r.name},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,153,MoneyInput,,"onChange, onPressEnter",Ввод начальной наличности
+admin/src/pages/pos/Pos.tsx,154,Button,Smenani ochish,onClick,Открытие смены
+admin/src/pages/pos/Pos.tsx,162,Button,Boshqa kassa,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,199,MoneyInput,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,200,Button,{<SwapOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,204,Button,Boshqa kassa,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,360,Tag,{register.name},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,368,Button,{<HistoryOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,372,Button,{<RollbackOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,377,Button,{<WalletOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,382,Button,{<DollarOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,386,Button,{<FileTextOutlined />},onClick,Открытие X-отчёта
+admin/src/pages/pos/Pos.tsx,390,Button,{<LockOutlined />},onClick,Открытие формы закрытия
+admin/src/pages/pos/Pos.tsx,396,Button,{<AppstoreOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,403,Button,{<LogoutOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,412,Input,"""Shtrix-kodni skanerlang yoki kiriting, Enter""","onChange, onPressEnter",Ввод штрихкода и Enter
+admin/src/pages/pos/Pos.tsx,423,Button,{<SearchOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,448,Tag,Markirovka {line.marking_codes.length} / {Math.round(line.quantity)},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,474,InputNumber,,"onChange, onPressEnter",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,492,InputNumber,"""0""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,517,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,544,Button,O'zgartirish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,547,Button,×,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,564,Button,{<UserOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,587,InputNumber,"""0""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,612,Button,×,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,626,Button,Tasdiqlash,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,636,Button,To'lash,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,646,Button,Chekni tozalash,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,723,Modal,{sale ? `Chek ${sale.number}` : ''},onCancel,Появление чека после оплаты
+admin/src/pages/pos/Pos.tsx,731,Button,Yangi chek (Esc),onClick,Новый чек после продажи
+admin/src/pages/pos/Pos.tsx,732,Button,{<PrinterOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,836,FormModal,{`Smenani yopish #${shift.id}`},onSubmit,Фактические суммы и закрытие смены
+admin/src/pages/pos/Pos.tsx,860,Button,{<PrinterOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,877,Button,{<LogoutOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/pos/Pos.tsx,881,Button,Admin panel,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Abc.tsx,51,RangePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Abc.tsx,52,Select,"""Guruh""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Abc.tsx,70,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Abc.tsx,92,InputNumber,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Abc.tsx,103,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Cashiers.tsx,30,RangePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Profit.tsx,43,DatePicker.RangePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Profit.tsx,73,RangePicker,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/Profit.tsx,74,Radio.Group,,onChange,"Переключить товар, категорию и день"
+admin/src/pages/reports/StockReport.tsx,78,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/reports/StockReport.tsx,96,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Promotions.tsx,76,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Promotions.tsx,80,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Promotions.tsx,169,CrudPage,"""Aksiyalar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Promotions.tsx,178,Select,"""Turi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Promotions.tsx,179,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,88,Button,{<RollbackOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,95,Button,{<StopOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,126,Link,{i.product_name},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,177,Link,{s.customer_name},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,232,FormModal,{`Chekni bekor qilish: ${s.number}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleDetail.tsx,255,FormModal,{`Qaytarish: chek ${s.number}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleReturns.tsx,15,SearchBox,"""Qaytarish yoki chek raqami""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleReturns.tsx,16,RefSelect,"""Xodim""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleReturns.tsx,23,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/SaleReturns.tsx,45,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,20,SearchBox,"""Chek raqami, mijoz, telefon""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,21,DateRangeFilter,"{!fixedFilters?.customer && (           <RemoteSelect<Customer>             url=""customers/""             allowClear     ",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,22,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,32,RefSelect,"""Kassir""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,41,RemoteSelect,"""Mijoz""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,50,BoolSelect,"""Nasiya""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,51,BoolSelect,"""Muddat""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,57,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/sales/Sales.tsx,61,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Batches.tsx,16,SearchBox,"""Tovar yoki partiya raqami""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Batches.tsx,17,RemoteSelect,"""Tovar""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Batches.tsx,25,BoolSelect,"""Qoldiq""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Batches.tsx,26,BoolSelect,"""Muddat""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Batches.tsx,34,Select,"""Manba""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Inventories.tsx,35,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Inventories.tsx,41,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Inventories.tsx,47,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Inventories.tsx,58,FormModal,"""Yangi inventarizatsiya""",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/InventoryDetail.tsx,72,Button,{<PlayCircleOutlined />},onClick,Старт инвентаризации
+admin/src/pages/stock/InventoryDetail.tsx,78,Button,{<SaveOutlined />},onClick,Сохранение фактического количества
+admin/src/pages/stock/InventoryDetail.tsx,81,Popconfirm,"""Inventarizatsiyani yakunlash""",onConfirm,Подтверждение завершения инвентаризации
+admin/src/pages/stock/InventoryDetail.tsx,88,Button,{<CheckOutlined />},,Завершение инвентаризации
+admin/src/pages/stock/InventoryDetail.tsx,95,Popconfirm,"""Bekor qilinsinmi?""",onConfirm,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/InventoryDetail.tsx,96,Button,{<StopOutlined />},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/InventoryDetail.tsx,138,SearchBox,"""Tovar nomi""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/InventoryDetail.tsx,157,InputNumber,,"onChange, onPressEnter",Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/InventoryDetail.tsx,203,Button,Bekor qilish,onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Movements.tsx,14,SearchBox,"""Tovar nomi""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Movements.tsx,15,RemoteSelect,"""Tovar""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Movements.tsx,23,Select,"""Harakat turi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/Movements.tsx,24,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,35,RemoteSelect,"""Tovar qidirish""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,67,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,71,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,95,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,101,SearchBox,"""Hujjat raqami""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,102,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,109,Select,"""Sabab""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,146,Button,{<EditOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,149,Popconfirm,"""Tasdiqlansinmi? Tovar partiyadan ayriladi.""",onConfirm,Подтверждение списания
+admin/src/pages/stock/WriteOffs.tsx,150,Button,{<CheckOutlined />},,Утверждение списания
+admin/src/pages/stock/WriteOffs.tsx,155,Popconfirm,"""Bekor qilinsinmi?""",onConfirm,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,156,Button,{<StopOutlined />},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/stock/WriteOffs.tsx,164,FormModal,{editing ? `Hisobdan chiqarish ${editing.number}` : 'Yangi hisobdan chiqarish (qoralama)'},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/PurchaseEdit.tsx,105,RemoteSelect,"""Nomi yoki shtrix-kod""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/PurchaseEdit.tsx,183,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/PurchaseEdit.tsx,200,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/PurchaseEdit.tsx,341,Popconfirm,"""Qoralama bekor qilinsinmi?""",onConfirm,Подтверждение отмены черновика
+admin/src/pages/supply/PurchaseEdit.tsx,342,Button,{<StopOutlined />},,Отмена черновика закупки
+admin/src/pages/supply/PurchaseEdit.tsx,347,Button,{<SaveOutlined />},onClick,Сохранение отредактированного черновика
+admin/src/pages/supply/PurchaseEdit.tsx,351,Popconfirm,"""Kirimni qabul qilish""",onConfirm,Подтверждение приёмки закупки
+admin/src/pages/supply/PurchaseEdit.tsx,358,Button,{<CheckOutlined />},,Приёмка закупки
+admin/src/pages/supply/Purchases.tsx,20,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Purchases.tsx,26,SearchBox,"""Raqam, faktura, ta'minotchi""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Purchases.tsx,27,RemoteSelect,"""Ta'minotchi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Purchases.tsx,35,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Purchases.tsx,36,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Purchases.tsx,42,Link,{v},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,22,SearchBox,"""Raqam yoki ta'minotchi""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,23,RemoteSelect,"""Ta'minotchi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,24,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,34,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,54,Button,{<StopOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierPayments.tsx,61,FormModal,{`To'lovni bekor qilish: ${cancelling?.number ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,34,RemoteSelect,"""Tovar qidirish""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,62,Button,{<DeleteOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,65,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,115,Button,{<PlusOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,121,SearchBox,"""Raqam yoki ta'minotchi""",onSearch,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,122,RemoteSelect,"""Ta'minotchi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,123,Select,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,165,Button,{<EditOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,167,Popconfirm,"""Yakunlansinmi? Tovar partiyadan ayriladi va ta'minotchi qarzi kamayadi.""",onConfirm,Подтверждение возврата поставщику
+admin/src/pages/supply/SupplierReturns.tsx,173,Button,{<CheckOutlined />},,Завершение возврата поставщику
+admin/src/pages/supply/SupplierReturns.tsx,177,Popconfirm,"""Bekor qilinsinmi?""",onConfirm,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,178,Button,{<StopOutlined />},,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/SupplierReturns.tsx,185,FormModal,"{editing ? `Qaytarish ${editing.number}` : ""Yangi qaytarish (qoralama)""}",onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Suppliers.tsx,22,CrudPage,"""Ta'minotchilar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Suppliers.tsx,30,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Suppliers.tsx,50,Button,{<DollarOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Suppliers.tsx,56,Button,{<FileTextOutlined />},onClick,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/supply/Suppliers.tsx,98,PaymentModal,{`To'lov: ${paying?.name ?? ''}`},onSubmit,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/AuditLogs.tsx,27,RemoteSelect,"""Foydalanuvchi""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/AuditLogs.tsx,28,Input,"""Amal (create, update, cancel...)""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/AuditLogs.tsx,29,Input,"""Obyekt turi (masalan, Sale)""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/AuditLogs.tsx,30,DateRangeFilter,,onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Roles.tsx,22,Button,Hammasini belgilash,onClick,Выделить все права
+admin/src/pages/system/Roles.tsx,25,Button,Tozalash,onClick,Очистить список прав
+admin/src/pages/system/Roles.tsx,39,Checkbox,{group},onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Roles.tsx,50,Checkbox,{p.name} {' '},onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Roles.tsx,70,CrudPage,"""Rollar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Settings.tsx,52,Button,{<SaveOutlined />},onClick,Сохранить и восстановить настройки
+admin/src/pages/system/Users.tsx,10,CrudPage,"""Foydalanuvchilar""",,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Users.tsx,19,RefSelect,"""Rol""",onChange,Отдельное действие в Chrome не зафиксировано
+admin/src/pages/system/Users.tsx,20,BoolSelect,"""Holati""",onChange,Отдельное действие в Chrome не зафиксировано

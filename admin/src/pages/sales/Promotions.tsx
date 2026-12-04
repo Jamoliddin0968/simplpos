@@ -32,7 +32,7 @@ function describe(p: Promotion) {
 
 function ItemsEditor({ type }: { type: string }) {
   const form = Form.useFormInstance()
-  const items = (Form.useWatch('items', form) ?? []) as any[]
+  const items = (Form.useWatch('items', form) ?? form.getFieldValue('items') ?? []) as any[]
   const bundle = type === 'bundle'
   return (
     <Form.List name="items">
@@ -69,7 +69,7 @@ function ItemsEditor({ type }: { type: string }) {
                   </Form.Item>
                 )}
                 {bundle && (
-                  <Form.Item name={[f.name, 'quantity']} rules={[{ required: true, message: 'Miqdor' }]} style={{ marginBottom: 0 }}>
+                  <Form.Item name={[f.name, 'quantity']} preserve rules={[{ required: true, message: 'Miqdor' }]} style={{ marginBottom: 0 }}>
                     <QtyInput min="0.001" placeholder="Miqdor" style={{ width: 110 }} />
                   </Form.Item>
                 )}
@@ -86,9 +86,9 @@ function ItemsEditor({ type }: { type: string }) {
   )
 }
 
-function PromoForm() {
+function PromoForm({ initialType }: { initialType?: Promotion['type'] }) {
   const form = Form.useFormInstance()
-  const type = Form.useWatch('type', form) ?? 'percent'
+  const type = Form.useWatch('type', form) ?? initialType ?? 'percent'
   return (
     <>
       <Row gutter={12}>
@@ -238,7 +238,7 @@ export default function Promotions() {
                 }),
         }
       }}
-      form={() => <PromoForm />}
+      form={({ record }) => <PromoForm initialType={record?.type} />}
     />
   )
 }

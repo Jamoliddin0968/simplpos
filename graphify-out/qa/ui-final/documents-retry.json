@@ -1,0 +1,20 @@
+[
+  {
+    "ids": [
+      18,
+      69
+    ],
+    "label": "Фильтры кассовых операций по ID смены и партий по остатку передают параметры",
+    "status": "failed",
+    "error": "locator.click: Timeout 5400ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('main .ant-select').filter({ hasText: 'Qoldiq' }).first().locator('.ant-select-selector')\u001b[22m\n"
+  },
+  {
+    "ids": [
+      30,
+      32,
+      33
+    ],
+    "label": "Платёж из списка покупателей и переход из выписки к продаже",
+    "status": "passed"
+  }
+]

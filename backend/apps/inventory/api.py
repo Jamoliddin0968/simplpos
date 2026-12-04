@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -9,7 +10,7 @@ from rest_framework.response import Response
 
 from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence, Store
-from apps.core.utils import r2, r3
+from apps.core.utils import r2
 
 from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff, WriteOffItem
 from .services import approve_write_off, complete_inventory, create_inventory, start_inventory
@@ -94,6 +95,13 @@ class InventoryItemSerializer(serializers.ModelSerializer):
         read_only_fields = ["product", "batch", "expected_quantity", "difference", "cost_price", "difference_amount"]
 
 
+class InventoryCountSerializer(serializers.Serializer):
+    id = serializers.IntegerField(min_value=1)
+    actual_quantity = serializers.DecimalField(
+        max_digits=12, decimal_places=3, min_value=Decimal("0"), allow_null=True, required=False,
+    )
+
+
 class InventorySerializer(serializers.ModelSerializer):
     responsible_user_name = serializers.CharField(source="responsible_user.__str__", read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True, default=None)
@@ -131,13 +139,14 @@ class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
         if request.method == "POST":
             if inv.status != Inventory.Status.COUNTING:
                 raise BusinessError("Inventarizatsiya sanash holatida emas.")
+            counts = InventoryCountSerializer(data=request.data, many=True)
+            counts.is_valid(raise_exception=True)
             with transaction.atomic():
-                for row in request.data:
+                for row in counts.validated_data:
                     item = inv.items.filter(pk=row["id"]).first()
                     if not item:
                         continue
-                    val = row.get("actual_quantity")
-                    item.actual_quantity = None if val in (None, "") else r3(val)
+                    item.actual_quantity = row.get("actual_quantity")
                     # Taxminiy farq (snapshot bo'yicha). Yakunlashda sanash paytidagi harakatlar bilan qayta hisoblanadi.
                     if item.actual_quantity is None:
                         item.difference = item.difference_amount = None

@@ -1,0 +1,1338 @@
+[
+  {
+    "method": "GET",
+    "path": "users/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "users/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "users/cashiers/",
+    "action": "cashiers",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "users/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "users/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "users/{id}/",
+    "action": "partial_update",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "roles/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "roles/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "roles/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "roles/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "roles/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "roles/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "permissions/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "permissions/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "audit-logs/",
+    "action": "list",
+    "positive": 1,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "categories/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "categories/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "categories/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "categories/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "categories/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "categories/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "units/",
+    "action": "list",
+    "positive": 5,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "units/",
+    "action": "create",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "units/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "units/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "units/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "units/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "price-types/",
+    "action": "list",
+    "positive": 5,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "price-types/",
+    "action": "create",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "price-types/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "price-types/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "price-types/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "price-types/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "scale-formats/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "scale-formats/",
+    "action": "create",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "scale-formats/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "scale-formats/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "scale-formats/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "scale-formats/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "products/",
+    "action": "list",
+    "positive": 4,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "products/",
+    "action": "create",
+    "positive": 3,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "products/scan/",
+    "action": "scan",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "products/{id}/",
+    "action": "retrieve",
+    "positive": 12,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "products/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "products/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "products/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "products/{id}/price_history/",
+    "action": "price_history",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "batches/",
+    "action": "list",
+    "positive": 4,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "batches/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "stock-movements/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "stock-movements/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "inventories/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "inventories/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "inventories/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "inventories/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "inventories/{id}/complete/",
+    "action": "complete",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "inventories/{id}/items/",
+    "action": "items",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "inventories/{id}/items/",
+    "action": "items",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "inventories/{id}/start/",
+    "action": "start",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "write-offs/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "write-offs/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "write-offs/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "write-offs/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "write-offs/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "write-offs/{id}/approve/",
+    "action": "approve",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "write-offs/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "cash-registers/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "cash-registers/",
+    "action": "create",
+    "positive": 4,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "cash-registers/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "cash-registers/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "cash-registers/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "cash-registers/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "payment-methods/",
+    "action": "list",
+    "positive": 6,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "payment-methods/",
+    "action": "create",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "payment-methods/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "payment-methods/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "payment-methods/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "payment-methods/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "shifts/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "shifts/current/",
+    "action": "current",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "shifts/open/",
+    "action": "open",
+    "positive": 3,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "shifts/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "shifts/{id}/change_cashier/",
+    "action": "change_cashier",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "shifts/{id}/close/",
+    "action": "close",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "shifts/{id}/report/",
+    "action": "report",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "cash-operations/",
+    "action": "list",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "cash-operations/",
+    "action": "create",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "expense-categories/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "expense-categories/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "expense-categories/{id}/",
+    "action": "retrieve",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "expense-categories/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "expense-categories/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "expense-categories/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "expenses/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "expenses/",
+    "action": "create",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "expenses/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "expenses/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "promotions/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "promotions/",
+    "action": "create",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "promotions/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "promotions/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "promotions/{id}/",
+    "action": "partial_update",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "promotions/{id}/",
+    "action": "destroy",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "sales/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "sales/",
+    "action": "create",
+    "positive": 3,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "sales/find/",
+    "action": "find",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "sales/quote/",
+    "action": "quote",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "sales/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "sales/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "sales/{id}/return/",
+    "action": "do_return",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "sale-returns/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "sale-returns/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "fiscal-receipts/",
+    "action": "list",
+    "positive": 3,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "fiscal-receipts/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customers/",
+    "action": "list",
+    "positive": 3,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "customers/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customers/{id}/",
+    "action": "retrieve",
+    "positive": 4,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "customers/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "customers/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "customers/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "customers/{id}/adjust/",
+    "action": "adjust",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customers/{id}/debts/",
+    "action": "debts",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "customers/{id}/pay/",
+    "action": "pay",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customers/{id}/statement/",
+    "action": "statement",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customer-payments/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "customer-payments/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "customer-payments/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "notifications/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "notifications/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "suppliers/",
+    "action": "list",
+    "positive": 2,
+    "negative": 2,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "suppliers/",
+    "action": "create",
+    "positive": 4,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "suppliers/{id}/",
+    "action": "retrieve",
+    "positive": 5,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "suppliers/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "suppliers/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "DELETE",
+    "path": "suppliers/{id}/",
+    "action": "destroy",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "suppliers/{id}/adjust/",
+    "action": "adjust",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "suppliers/{id}/pay/",
+    "action": "pay",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "suppliers/{id}/statement/",
+    "action": "statement",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "purchases/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "purchases/",
+    "action": "create",
+    "positive": 3,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "purchases/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "purchases/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "purchases/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "purchases/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "purchases/{id}/receive/",
+    "action": "receive",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "supplier-payments/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "supplier-payments/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "supplier-payments/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "supplier-returns/",
+    "action": "list",
+    "positive": 2,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "supplier-returns/",
+    "action": "create",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "supplier-returns/{id}/",
+    "action": "retrieve",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "supplier-returns/{id}/",
+    "action": "update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "supplier-returns/{id}/",
+    "action": "partial_update",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "supplier-returns/{id}/cancel/",
+    "action": "cancel",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "supplier-returns/{id}/complete/",
+    "action": "complete",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "auth/login/",
+    "action": "post",
+    "positive": 4,
+    "negative": 3,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "auth/refresh/",
+    "action": "post",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "auth/me/",
+    "action": "get",
+    "positive": 5,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "POST",
+    "path": "auth/change-password/",
+    "action": "post",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "settings/",
+    "action": "get",
+    "positive": 3,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PUT",
+    "path": "settings/",
+    "action": "put",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "PATCH",
+    "path": "settings/",
+    "action": "patch",
+    "positive": 2,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "reports/dashboard/",
+    "action": "get",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "reports/profit/",
+    "action": "get",
+    "positive": 4,
+    "negative": 3,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "reports/cashiers/",
+    "action": "get",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "reports/abc/",
+    "action": "get",
+    "positive": 1,
+    "negative": 0,
+    "failed": 0
+  },
+  {
+    "method": "GET",
+    "path": "reports/stock/",
+    "action": "get",
+    "positive": 1,
+    "negative": 1,
+    "failed": 0
+  }
+]

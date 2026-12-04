@@ -1,0 +1,727 @@
+{
+  "targeted_rows": 90,
+  "confirmed_rows": 90,
+  "cumulative_ui_rows": 290,
+  "checks": [
+    {
+      "id": 1,
+      "source": "admin/src/components/CrudPage.tsx",
+      "line": 96,
+      "component": "SearchBox",
+      "evidence": "admin.json",
+      "scenario": "Поисковая строка справочника и общий ввод поиска отфильтровали акции"
+    },
+    {
+      "id": 2,
+      "source": "admin/src/components/FormModal.tsx",
+      "line": 68,
+      "component": "Form",
+      "evidence": "admin.json",
+      "scenario": "Форма: Enter в поле запускает проверку и сохранение"
+    },
+    {
+      "id": 3,
+      "source": "admin/src/components/display.tsx",
+      "line": 76,
+      "component": "Card",
+      "evidence": "admin.json",
+      "scenario": "Виджеты панели ведут в четыре разных отфильтрованных реестра"
+    },
+    {
+      "id": 4,
+      "source": "admin/src/components/inputs.tsx",
+      "line": 48,
+      "component": "Input.Search",
+      "evidence": "admin.json",
+      "scenario": "Поисковая строка справочника и общий ввод поиска отфильтровали акции"
+    },
+    {
+      "id": 5,
+      "source": "admin/src/components/inputs.tsx",
+      "line": 68,
+      "component": "Select",
+      "evidence": "filters.json",
+      "scenario": "Реестр партий: переключить остаток с доступных на исчерпанные"
+    },
+    {
+      "id": 6,
+      "source": "admin/src/components/inputs.tsx",
+      "line": 148,
+      "component": "Select",
+      "evidence": "remote-select.json",
+      "scenario": "RemoteSelect: серверный поиск поставщика, выбор и применение фильтра"
+    },
+    {
+      "id": 7,
+      "source": "admin/src/components/inputs.tsx",
+      "line": 171,
+      "component": "DatePicker.RangePicker",
+      "evidence": "shared.json",
+      "scenario": "Общая форма оплаты поставщика и фильтр дат акта сверки"
+    },
+    {
+      "id": 8,
+      "source": "admin/src/components/shared.tsx",
+      "line": 70,
+      "component": "FormModal",
+      "evidence": "shared.json",
+      "scenario": "Общая форма оплаты поставщика и фильтр дат акта сверки"
+    },
+    {
+      "id": 9,
+      "source": "admin/src/components/shared.tsx",
+      "line": 109,
+      "component": "DateRangeFilter",
+      "evidence": "shared.json",
+      "scenario": "Общая форма оплаты поставщика и фильтр дат акта сверки"
+    },
+    {
+      "id": 10,
+      "source": "admin/src/layout/AppLayout.tsx",
+      "line": 73,
+      "component": "div",
+      "evidence": "admin.json",
+      "scenario": "Логотип в меню возвращает на панель"
+    },
+    {
+      "id": 11,
+      "source": "admin/src/layout/AppLayout.tsx",
+      "line": 112,
+      "component": "Button",
+      "evidence": "pos.json",
+      "scenario": "Из админки в POS, выбор двух касс, возврат из экрана открытия"
+    },
+    {
+      "id": 12,
+      "source": "admin/src/layout/AppLayout.tsx",
+      "line": 123,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Переход из POS в админку и выход с двух экранов"
+    },
+    {
+      "id": 13,
+      "source": "admin/src/pages/Dashboard.tsx",
+      "line": 62,
+      "component": "StatCard",
+      "evidence": "admin.json",
+      "scenario": "Виджеты панели ведут в четыре разных отфильтрованных реестра"
+    },
+    {
+      "id": 14,
+      "source": "admin/src/pages/Dashboard.tsx",
+      "line": 72,
+      "component": "StatCard",
+      "evidence": "admin.json",
+      "scenario": "Виджеты панели ведут в четыре разных отфильтрованных реестра"
+    },
+    {
+      "id": 15,
+      "source": "admin/src/pages/Dashboard.tsx",
+      "line": 81,
+      "component": "StatCard",
+      "evidence": "admin.json",
+      "scenario": "Виджеты панели ведут в четыре разных отфильтрованных реестра"
+    },
+    {
+      "id": 16,
+      "source": "admin/src/pages/Dashboard.tsx",
+      "line": 90,
+      "component": "StatCard",
+      "evidence": "admin.json",
+      "scenario": "Виджеты панели ведут в четыре разных отфильтрованных реестра"
+    },
+    {
+      "id": 17,
+      "source": "admin/src/pages/Dashboard.tsx",
+      "line": 118,
+      "component": "a",
+      "evidence": "admin-retry.json",
+      "scenario": "Ссылка Barchasi в панели ведёт к сменам"
+    },
+    {
+      "id": 18,
+      "source": "admin/src/pages/cash/CashOperations.tsx",
+      "line": 33,
+      "component": "InputNumber",
+      "evidence": "filters.json",
+      "scenario": "Кассовые операции: ID смены в параметрах запроса"
+    },
+    {
+      "id": 19,
+      "source": "admin/src/pages/cash/CashRegisters.tsx",
+      "line": 8,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "cash-registers: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 20,
+      "source": "admin/src/pages/cash/ExpenseCategories.tsx",
+      "line": 12,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "expense-categories: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 21,
+      "source": "admin/src/pages/cash/PaymentMethods.tsx",
+      "line": 8,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "payment-methods: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 22,
+      "source": "admin/src/pages/catalog/Categories.tsx",
+      "line": 23,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "categories: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 23,
+      "source": "admin/src/pages/catalog/PriceTypes.tsx",
+      "line": 7,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "price-types: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 24,
+      "source": "admin/src/pages/catalog/ProductEdit.tsx",
+      "line": 394,
+      "component": "Radio",
+      "evidence": "admin-retry.json",
+      "scenario": "Товар: сделать вторую упаковку основной и удалить прежнюю"
+    },
+    {
+      "id": 25,
+      "source": "admin/src/pages/catalog/ProductEdit.tsx",
+      "line": 402,
+      "component": "Button",
+      "evidence": "admin-retry.json",
+      "scenario": "Товар: сделать вторую упаковку основной и удалить прежнюю"
+    },
+    {
+      "id": 26,
+      "source": "admin/src/pages/catalog/Products.tsx",
+      "line": 27,
+      "component": "Button",
+      "evidence": "admin.json",
+      "scenario": "Из каталога открыть новый товар и историю существующего"
+    },
+    {
+      "id": 27,
+      "source": "admin/src/pages/catalog/Products.tsx",
+      "line": 99,
+      "component": "Button",
+      "evidence": "admin.json",
+      "scenario": "Из каталога открыть новый товар и историю существующего"
+    },
+    {
+      "id": 28,
+      "source": "admin/src/pages/catalog/ScaleFormats.tsx",
+      "line": 10,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "scale-formats: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 29,
+      "source": "admin/src/pages/catalog/Units.tsx",
+      "line": 8,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "units: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 30,
+      "source": "admin/src/pages/customers/CustomerDetail.tsx",
+      "line": 35,
+      "component": "Link",
+      "evidence": "documents-retry.json",
+      "scenario": "Платёж из списка покупателей и переход из выписки к продаже"
+    },
+    {
+      "id": 31,
+      "source": "admin/src/pages/customers/Customers.tsx",
+      "line": 24,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "customers: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 32,
+      "source": "admin/src/pages/customers/Customers.tsx",
+      "line": 76,
+      "component": "Button",
+      "evidence": "documents-retry.json",
+      "scenario": "Платёж из списка покупателей и переход из выписки к продаже"
+    },
+    {
+      "id": 33,
+      "source": "admin/src/pages/customers/Customers.tsx",
+      "line": 86,
+      "component": "PaymentModal",
+      "evidence": "documents-retry.json",
+      "scenario": "Платёж из списка покупателей и переход из выписки к продаже"
+    },
+    {
+      "id": 34,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 89,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Бирка кассы, кнопка поиска, выбор упаковки, «назад» и удаление строки"
+    },
+    {
+      "id": 35,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 93,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Бирка кассы, кнопка поиска, выбор упаковки, «назад» и удаление строки"
+    },
+    {
+      "id": 36,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 265,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Из кассы открыть создание покупателя, сохранить и выбрать"
+    },
+    {
+      "id": 37,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 268,
+      "component": "FormModal",
+      "evidence": "pos-retry.json",
+      "scenario": "Из кассы открыть создание покупателя, сохранить и выбрать"
+    },
+    {
+      "id": 38,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 354,
+      "component": "Modal",
+      "evidence": "pos-retry.json",
+      "scenario": "Кнопка возврата, отмена формы и возврат маркированной позиции по номеру"
+    },
+    {
+      "id": 39,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 369,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Кнопка возврата, отмена формы и возврат маркированной позиции по номеру"
+    },
+    {
+      "id": 40,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 398,
+      "component": "Input",
+      "evidence": "pos-retry.json",
+      "scenario": "Кнопка возврата, отмена формы и возврат маркированной позиции по номеру"
+    },
+    {
+      "id": 41,
+      "source": "admin/src/pages/pos/Dialogs.tsx",
+      "line": 448,
+      "component": "Input.TextArea",
+      "evidence": "pos-retry.json",
+      "scenario": "Кнопка возврата, отмена формы и возврат маркированной позиции по номеру"
+    },
+    {
+      "id": 42,
+      "source": "admin/src/pages/pos/PaymentDialog.tsx",
+      "line": 150,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Ручная скидка строки, блок наличных и отмена оплаты"
+    },
+    {
+      "id": 43,
+      "source": "admin/src/pages/pos/PaymentDialog.tsx",
+      "line": 163,
+      "component": "div",
+      "evidence": "pos-retry.json",
+      "scenario": "Ручная скидка строки, блок наличных и отмена оплаты"
+    },
+    {
+      "id": 44,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 101,
+      "component": "Button",
+      "evidence": "pos.json",
+      "scenario": "Из админки в POS, выбор двух касс, возврат из экрана открытия"
+    },
+    {
+      "id": 45,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 162,
+      "component": "Button",
+      "evidence": "pos.json",
+      "scenario": "Из админки в POS, выбор двух касс, возврат из экрана открытия"
+    },
+    {
+      "id": 46,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 204,
+      "component": "Button",
+      "evidence": "pos.json",
+      "scenario": "Экран передачи смены позволяет выбрать другую кассу"
+    },
+    {
+      "id": 47,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 360,
+      "component": "Tag",
+      "evidence": "pos-retry.json",
+      "scenario": "Бирка кассы, кнопка поиска, выбор упаковки, «назад» и удаление строки"
+    },
+    {
+      "id": 48,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 372,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Кнопка возврата, отмена формы и возврат маркированной позиции по номеру"
+    },
+    {
+      "id": 49,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 396,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Переход из POS в админку и выход с двух экранов"
+    },
+    {
+      "id": 50,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 403,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Переход из POS в админку и выход с двух экранов"
+    },
+    {
+      "id": 51,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 423,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Бирка кассы, кнопка поиска, выбор упаковки, «назад» и удаление строки"
+    },
+    {
+      "id": 52,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 492,
+      "component": "InputNumber",
+      "evidence": "pos-retry.json",
+      "scenario": "Ручная скидка строки, блок наличных и отмена оплаты"
+    },
+    {
+      "id": 53,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 517,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Бирка кассы, кнопка поиска, выбор упаковки, «назад» и удаление строки"
+    },
+    {
+      "id": 54,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 612,
+      "component": "Button",
+      "evidence": "cashier.json",
+      "scenario": "Удаление подтверждения менеджера восстанавливает требование PIN"
+    },
+    {
+      "id": 55,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 860,
+      "component": "Button",
+      "evidence": "pos-retry.json",
+      "scenario": "Закрытие кассы, Z-отчёт и вызов browser print"
+    },
+    {
+      "id": 56,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 877,
+      "component": "Button",
+      "evidence": "cashier.json",
+      "scenario": "Выход кассира с экрана закрытой смены"
+    },
+    {
+      "id": 57,
+      "source": "admin/src/pages/pos/Pos.tsx",
+      "line": 881,
+      "component": "Button",
+      "evidence": "pos.json",
+      "scenario": "Из админки в POS, выбор двух касс, возврат из экрана открытия"
+    },
+    {
+      "id": 58,
+      "source": "admin/src/pages/reports/Abc.tsx",
+      "line": 92,
+      "component": "InputNumber",
+      "evidence": "documents.json",
+      "scenario": "ABC: число дней меняет запрос, ссылка из списка залежавшихся открывает товар"
+    },
+    {
+      "id": 59,
+      "source": "admin/src/pages/reports/Abc.tsx",
+      "line": 103,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "ABC: число дней меняет запрос, ссылка из списка залежавшихся открывает товар"
+    },
+    {
+      "id": 60,
+      "source": "admin/src/pages/reports/StockReport.tsx",
+      "line": 78,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "Остатки: ссылки из вкладок низкого остатка и истекающего срока"
+    },
+    {
+      "id": 61,
+      "source": "admin/src/pages/reports/StockReport.tsx",
+      "line": 96,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "Остатки: ссылки из вкладок низкого остатка и истекающего срока"
+    },
+    {
+      "id": 62,
+      "source": "admin/src/pages/sales/Promotions.tsx",
+      "line": 76,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "В акции добавить и удалить строку товара без создания пустой акции"
+    },
+    {
+      "id": 63,
+      "source": "admin/src/pages/sales/Promotions.tsx",
+      "line": 80,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "В акции добавить и удалить строку товара без создания пустой акции"
+    },
+    {
+      "id": 64,
+      "source": "admin/src/pages/sales/SaleDetail.tsx",
+      "line": 88,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов"
+    },
+    {
+      "id": 65,
+      "source": "admin/src/pages/sales/SaleDetail.tsx",
+      "line": 126,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов"
+    },
+    {
+      "id": 66,
+      "source": "admin/src/pages/sales/SaleDetail.tsx",
+      "line": 177,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов"
+    },
+    {
+      "id": 67,
+      "source": "admin/src/pages/sales/SaleDetail.tsx",
+      "line": 255,
+      "component": "FormModal",
+      "evidence": "documents.json",
+      "scenario": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов"
+    },
+    {
+      "id": 68,
+      "source": "admin/src/pages/sales/SaleReturns.tsx",
+      "line": 45,
+      "component": "Link",
+      "evidence": "documents.json",
+      "scenario": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов"
+    },
+    {
+      "id": 69,
+      "source": "admin/src/pages/stock/Batches.tsx",
+      "line": 25,
+      "component": "BoolSelect",
+      "evidence": "filters.json",
+      "scenario": "Реестр партий: переключить остаток с доступных на исчерпанные"
+    },
+    {
+      "id": 70,
+      "source": "admin/src/pages/stock/InventoryDetail.tsx",
+      "line": 138,
+      "component": "SearchBox",
+      "evidence": "documents.json",
+      "scenario": "Инвентаризация: поиск товара, ввод и отмена несохранённого количества"
+    },
+    {
+      "id": 71,
+      "source": "admin/src/pages/stock/InventoryDetail.tsx",
+      "line": 157,
+      "component": "InputNumber",
+      "evidence": "documents.json",
+      "scenario": "Инвентаризация: поиск товара, ввод и отмена несохранённого количества"
+    },
+    {
+      "id": 72,
+      "source": "admin/src/pages/stock/InventoryDetail.tsx",
+      "line": 203,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Инвентаризация: поиск товара, ввод и отмена несохранённого количества"
+    },
+    {
+      "id": 73,
+      "source": "admin/src/pages/stock/WriteOffs.tsx",
+      "line": 67,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Списание: добавить и убрать строку, изменить черновик, отменить документ"
+    },
+    {
+      "id": 74,
+      "source": "admin/src/pages/stock/WriteOffs.tsx",
+      "line": 71,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Списание: добавить и убрать строку, изменить черновик, отменить документ"
+    },
+    {
+      "id": 75,
+      "source": "admin/src/pages/stock/WriteOffs.tsx",
+      "line": 146,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Списание: добавить и убрать строку, изменить черновик, отменить документ"
+    },
+    {
+      "id": 76,
+      "source": "admin/src/pages/stock/WriteOffs.tsx",
+      "line": 155,
+      "component": "Popconfirm",
+      "evidence": "documents.json",
+      "scenario": "Списание: добавить и убрать строку, изменить черновик, отменить документ"
+    },
+    {
+      "id": 77,
+      "source": "admin/src/pages/stock/WriteOffs.tsx",
+      "line": 156,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Списание: добавить и убрать строку, изменить черновик, отменить документ"
+    },
+    {
+      "id": 78,
+      "source": "admin/src/pages/supply/Purchases.tsx",
+      "line": 20,
+      "component": "Button",
+      "evidence": "admin.json",
+      "scenario": "Кнопка списка закупок открывает новый черновик"
+    },
+    {
+      "id": 79,
+      "source": "admin/src/pages/supply/SupplierReturns.tsx",
+      "line": 62,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить"
+    },
+    {
+      "id": 80,
+      "source": "admin/src/pages/supply/SupplierReturns.tsx",
+      "line": 65,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить"
+    },
+    {
+      "id": 81,
+      "source": "admin/src/pages/supply/SupplierReturns.tsx",
+      "line": 165,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить"
+    },
+    {
+      "id": 82,
+      "source": "admin/src/pages/supply/SupplierReturns.tsx",
+      "line": 177,
+      "component": "Popconfirm",
+      "evidence": "documents.json",
+      "scenario": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить"
+    },
+    {
+      "id": 83,
+      "source": "admin/src/pages/supply/SupplierReturns.tsx",
+      "line": 178,
+      "component": "Button",
+      "evidence": "documents.json",
+      "scenario": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить"
+    },
+    {
+      "id": 84,
+      "source": "admin/src/pages/supply/Suppliers.tsx",
+      "line": 22,
+      "component": "CrudPage",
+      "evidence": "crud-browser-confirmed.json",
+      "scenario": "suppliers: обязательное поле, создание, редактирование, удаление"
+    },
+    {
+      "id": 85,
+      "source": "admin/src/pages/system/AuditLogs.tsx",
+      "line": 28,
+      "component": "Input",
+      "evidence": "admin.json",
+      "scenario": "Аудит: ввод действия и типа объекта меняет параметры запроса"
+    },
+    {
+      "id": 86,
+      "source": "admin/src/pages/system/AuditLogs.tsx",
+      "line": 29,
+      "component": "Input",
+      "evidence": "admin.json",
+      "scenario": "Аудит: ввод действия и типа объекта меняет параметры запроса"
+    },
+    {
+      "id": 87,
+      "source": "admin/src/pages/system/Roles.tsx",
+      "line": 39,
+      "component": "Checkbox",
+      "evidence": "admin.json",
+      "scenario": "Роли: выбрать группу, снять отдельный флажок, сохранить точный набор"
+    },
+    {
+      "id": 88,
+      "source": "admin/src/pages/system/Roles.tsx",
+      "line": 50,
+      "component": "Checkbox",
+      "evidence": "admin.json",
+      "scenario": "Роли: выбрать группу, снять отдельный флажок, сохранить точный набор"
+    },
+    {
+      "id": 89,
+      "source": "admin/src/pages/system/Roles.tsx",
+      "line": 70,
+      "component": "CrudPage",
+      "evidence": "extra-browser-results.json",
+      "scenario": "Представление ролей: выбор и очистка прав, сохранение и удаление роли"
+    },
+    {
+      "id": 90,
+      "source": "admin/src/pages/system/Users.tsx",
+      "line": 10,
+      "component": "CrudPage",
+      "evidence": "extra-browser-results.json",
+      "scenario": "Представление пользователей: обязательный пароль, создание и деактивация"
+    }
+  ]
+}

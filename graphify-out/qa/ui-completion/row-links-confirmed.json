@@ -1,0 +1,56 @@
+[
+  {
+    "page": "/catalog/products",
+    "target": "/catalog/products/7",
+    "label": "Banan",
+    "status": "passed"
+  },
+  {
+    "page": "/customers/list",
+    "target": "/customers/list/1",
+    "label": "Aliyev Vali",
+    "status": "passed"
+  },
+  {
+    "page": "/customers/payments",
+    "target": "/customers/list/29",
+    "label": "QA UI ledger 850926",
+    "status": "passed"
+  },
+  {
+    "page": "/customers/payments",
+    "target": "/sales/list/3",
+    "label": "S-000003",
+    "status": "passed"
+  },
+  {
+    "page": "/sales/list",
+    "target": "/sales/list/4",
+    "label": "S-000004",
+    "status": "passed"
+  },
+  {
+    "page": "/sales/list",
+    "target": "/customers/list/4",
+    "label": "QA Detailed 581640",
+    "status": "passed"
+  },
+  {
+    "page": "/stock/inventories",
+    "target": "/stock/inventories/2",
+    "label": "INV-000002",
+    "status": "passed"
+  },
+  {
+    "page": "/supply/purchases",
+    "target": "/supply/purchases/3",
+    "label": "K-000003",
+    "status": "passed"
+  },
+  {
+    "page": "/reports/abc",
+    "target": "/catalog/products/1",
+    "label": "Coca-Cola 1.5L",
+    "status": "passed"
+  }
+]

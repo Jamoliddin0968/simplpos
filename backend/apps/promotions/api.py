@@ -32,9 +32,12 @@ class PromotionSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         t = attrs.get("type", getattr(self.instance, "type", None))
         items = attrs.get("items")
-        if t == Promotion.Type.BUY_X_GET_Y and not (attrs.get("buy_quantity") and attrs.get("free_quantity")):
+        buy_quantity = attrs.get("buy_quantity", getattr(self.instance, "buy_quantity", None))
+        free_quantity = attrs.get("free_quantity", getattr(self.instance, "free_quantity", None))
+        min_receipt_amount = attrs.get("min_receipt_amount", getattr(self.instance, "min_receipt_amount", None))
+        if t == Promotion.Type.BUY_X_GET_Y and not (buy_quantity and free_quantity):
             raise serializers.ValidationError("N va M miqdorlarini kiriting.")
-        if t == Promotion.Type.RECEIPT_THRESHOLD and attrs.get("min_receipt_amount") is None:
+        if t == Promotion.Type.RECEIPT_THRESHOLD and min_receipt_amount is None:
             raise serializers.ValidationError({"min_receipt_amount": "Chek summasi chegarasini kiriting."})
         if t == Promotion.Type.BUNDLE and items is not None and any(not i.get("product") or not i.get("quantity") for i in items):
             raise serializers.ValidationError("Komplekt uchun har bir qatorda tovar va miqdor bo'lishi kerak.")
