@@ -16,6 +16,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.utils import D, r2
 
 from .models import AuditLog, Store
+from apps.sales.models import SALE_ACTIVE_STATUSES
 
 ZERO_DEC = Decimal("0")
 
@@ -74,7 +75,7 @@ def _sale_items(date_from, date_to):
     from apps.sales.models import SaleItem
 
     return SaleItem.objects.filter(
-        sale__status="completed", sale__created_at__date__gte=date_from, sale__created_at__date__lte=date_to
+        sale__status__in=SALE_ACTIVE_STATUSES, sale__created_at__date__gte=date_from, sale__created_at__date__lte=date_to
     )
 
 
@@ -140,7 +141,7 @@ class DashboardView(ReportView):
 
         today = timezone.localdate()
         month_start = today.replace(day=1)
-        sales = Sale.objects.filter(status="completed")
+        sales = Sale.objects.filter(status__in=SALE_ACTIVE_STATUSES)
 
         def agg(qs):
             a = qs.aggregate(total=Sum("total_amount"), count=Count("id"))
@@ -243,9 +244,9 @@ class CashierReportView(ReportView):
         base = Sale.objects.filter(created_at__date__gte=date_from, created_at__date__lte=date_to)
         rows = {}
         for r in base.values("cashier_id", "cashier__full_name", "cashier__username").annotate(
-            count=Count("id", filter=Q(status="completed")),
-            total=Sum("total_amount", filter=Q(status="completed")),
-            discount=Sum(F("items_discount") + F("receipt_discount"), filter=Q(status="completed")),
+            count=Count("id", filter=Q(status__in=SALE_ACTIVE_STATUSES)),
+            total=Sum("total_amount", filter=Q(status__in=SALE_ACTIVE_STATUSES)),
+            discount=Sum(F("items_discount") + F("receipt_discount"), filter=Q(status__in=SALE_ACTIVE_STATUSES)),
             cancelled=Count("id", filter=Q(status="cancelled")),
         ):
             rows[r["cashier_id"]] = {
@@ -291,7 +292,7 @@ class AbcReportView(ReportView):
         since = timezone.now() - timedelta(days=dead_days)
         dead = (
             Product.objects.filter(is_active=True, stock_quantity__gt=0)
-            .annotate(last_sale=Max("sale_items__sale__created_at", filter=Q(sale_items__sale__status="completed")))
+            .annotate(last_sale=Max("sale_items__sale__created_at", filter=Q(sale_items__sale__status__in=SALE_ACTIVE_STATUSES)))
             .filter(Q(last_sale__lt=since) | Q(last_sale__isnull=True))
             .values("id", "name", "stock_quantity", "last_sale")
             .order_by("last_sale")[:200]

@@ -9,6 +9,9 @@ const STATUS: Record<string, [string, string]> = {
   received: ['success', 'Qabul qilingan'],
   approved: ['success', 'Tasdiqlangan'],
   cancelled: ['error', 'Bekor qilingan'],
+  done: ['success', 'Bajarildi'],
+  partially_returned: ['warning', 'Qisman qaytarilgan'],
+  returned: ['purple', "To'liq qaytarilgan"],
   active: ['success', 'Faol'],
   open: ['processing', 'Ochiq'],
   closed: ['default', 'Yopilgan'],
@@ -102,6 +105,18 @@ export const PROMO_TYPE: Record<string, string> = {
   receipt_threshold: 'Chek summasiga chegirma',
   bundle: 'Komplekt narx',
 }
+export const SALE_STATUS: Record<string, string> = {
+  completed: 'Yakunlangan',
+  partially_returned: 'Qisman qaytarilgan',
+  returned: "To'liq qaytarilgan",
+  cancelled: 'Bekor qilingan',
+}
+
+export const MOVEMENT_STATUS: Record<string, string> = {
+  done: 'Bajarildi',
+  cancelled: 'Bekor qilingan',
+}
+
 export const MOVEMENT_TYPE: Record<string, string> = {
   purchase: 'Kirim',
   sale: 'Sotuv',

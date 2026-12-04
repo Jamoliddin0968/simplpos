@@ -1,6 +1,6 @@
 import { Select, Table, Typography } from 'antd'
 import type { ProductListItem, StockMovement } from '../../api/types'
-import { MOVEMENT_TYPE, Qty, toOptions } from '../../components/display'
+import { MOVEMENT_STATUS, MOVEMENT_TYPE, Qty, StatusTag, toOptions } from '../../components/display'
 import { DateRangeFilter, RemoteSelect, SearchBox } from '../../components/inputs'
 import { Page, Toolbar } from '../../components/Page'
 import { useTable } from '../../hooks/useTable'
@@ -21,6 +21,7 @@ export default function Movements() {
           onChange={(v) => t.setFilter('product', v)}
         />
         <Select allowClear placeholder="Harakat turi" style={{ width: 200 }} options={toOptions(MOVEMENT_TYPE)} onChange={(v) => t.setFilter('type', v)} />
+        <Select allowClear placeholder="Holati" style={{ width: 160 }} options={toOptions(MOVEMENT_STATUS)} onChange={(v) => t.setFilter('status', v)} />
         <DateRangeFilter onChange={(a, b) => t.setFilters({ created_at__date__gte: a, created_at__date__lte: b })} />
       </Toolbar>
       <Table<StockMovement>
@@ -29,6 +30,7 @@ export default function Movements() {
           { title: 'Sana', dataIndex: 'created_at', render: fmtDateTime },
           { title: 'Tovar', dataIndex: 'product_name' },
           { title: 'Turi', dataIndex: 'type_display' },
+          { title: 'Holati', dataIndex: 'status', render: (v) => <StatusTag status={v} /> },
           {
             title: 'Miqdor',
             dataIndex: 'quantity',

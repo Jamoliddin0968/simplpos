@@ -72,11 +72,13 @@ def add_batch(
         raise BusinessError("Miqdor musbat bo'lishi kerak.")
     if product.track_expiry and not expiry_date:
         raise BusinessError(f"'{product.name}' uchun yaroqlilik muddati majburiy.")
+    # Partiya raqami berilmasa — avtomatik: P-000001, P-000002, ...
+    batch_number = (batch_number or "").strip() or DocumentSequence.next("batch")
     batch = Batch.objects.create(
         product=product,
         source=source,
         purchase_item=purchase_item,
-        batch_number=batch_number or "",
+        batch_number=batch_number,
         expiry_date=expiry_date,
         cost_price=r2(cost_price),
         initial_quantity=quantity,

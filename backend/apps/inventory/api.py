@@ -61,11 +61,13 @@ class StockMovementSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
     user_name = serializers.CharField(source="user.__str__", read_only=True)
     type_display = serializers.CharField(source="get_type_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
 
     class Meta:
         model = StockMovement
         fields = [
-            "id", "created_at", "product", "product_name", "batch", "type", "type_display", "quantity", "balance_after",
+            "id", "created_at", "product", "product_name", "batch", "type", "type_display", "status", "status_display",
+            "quantity", "balance_after",
             "cost_price", "document_type", "document_id", "document_item_id", "user", "user_name",
         ]
 
@@ -73,7 +75,10 @@ class StockMovementSerializer(serializers.ModelSerializer):
 class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = StockMovement.objects.select_related("product", "user")
     serializer_class = StockMovementSerializer
-    filterset_fields = {"product": ["exact"], "batch": ["exact"], "type": ["exact"], "created_at": ["date__gte", "date__lte"]}
+    filterset_fields = {
+        "product": ["exact"], "batch": ["exact"], "type": ["exact"], "status": ["exact"],
+        "created_at": ["date__gte", "date__lte"],
+    }
     search_fields = ["product__name"]
     required_perms = {"*": "report.stock"}
 

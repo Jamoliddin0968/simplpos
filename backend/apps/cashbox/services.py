@@ -66,7 +66,7 @@ def _cash_method_id():
 
 def expected_by_method(shift: Shift) -> dict[int, Decimal]:
     from apps.customers.models import CustomerPayment
-    from apps.sales.models import SalePayment, SaleReturn
+    from apps.sales.models import SALE_ACTIVE_STATUSES, SalePayment, SaleReturn
     from apps.suppliers.models import SupplierPayment
 
     res: dict[int, Decimal] = defaultdict(lambda: ZERO)
@@ -79,7 +79,7 @@ def expected_by_method(shift: Shift) -> dict[int, Decimal]:
             if row[method_field]:
                 res[row[method_field]] += sign * D(row["s"])
 
-    add(SalePayment.objects.filter(sale__shift=shift, sale__status="completed"), "amount")
+    add(SalePayment.objects.filter(sale__shift=shift, sale__status__in=SALE_ACTIVE_STATUSES), "amount")
     add(CustomerPayment.objects.filter(shift=shift, status="active"), "amount")
     add(SaleReturn.objects.filter(shift=shift), "refund_amount", -1, "refund_method_id")
     add(SupplierPayment.objects.filter(shift=shift, status="active"), "amount", -1)
@@ -95,10 +95,10 @@ def expected_by_method(shift: Shift) -> dict[int, Decimal]:
 def shift_report(shift: Shift) -> dict:
     """X-hisobot (yopilgan smena uchun — Z-hisobot)."""
     from apps.customers.models import CustomerPayment
-    from apps.sales.models import Sale, SaleReturn
+    from apps.sales.models import SALE_ACTIVE_STATUSES, Sale, SaleReturn
 
     sales = Sale.objects.filter(shift=shift)
-    done = sales.filter(status=Sale.Status.COMPLETED)
+    done = sales.filter(status__in=SALE_ACTIVE_STATUSES)
     agg = done.aggregate(
         count=Count("id"),
         subtotal=Sum("subtotal"),

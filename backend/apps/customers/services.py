@@ -36,7 +36,7 @@ def lock_customer(customer_id) -> Customer:
 
 def allocate_fifo(customer: Customer):
     """To'lovlarning taqsimlanmagan qismini eng eski ochiq nasiya cheklariga taqsimlaydi."""
-    from apps.sales.models import Sale
+    from apps.sales.models import SALE_ACTIVE_STATUSES, Sale
 
     payments = (
         CustomerPayment.objects.filter(customer=customer, status=CustomerPayment.Status.ACTIVE)
@@ -49,7 +49,7 @@ def allocate_fifo(customer: Customer):
         return
     sales = (
         Sale.objects.select_for_update()
-        .filter(customer=customer, status=Sale.Status.COMPLETED, debt_amount__gt=F("debt_paid_amount"))
+        .filter(customer=customer, status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount"))
         .order_by(F("debt_due_date").asc(nulls_last=True), "created_at", "id")
     )
     pi = 0

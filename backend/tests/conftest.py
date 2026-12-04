@@ -20,7 +20,8 @@ def fast_hasher(settings):
 
 @pytest.fixture
 def seeded(db):
-    call_command("seed", verbosity=0)
+    # .env dagi demo admin/kassir test foydalanuvchilariga xalaqit bermasin
+    call_command("seed", verbosity=0, admin_password=None, cashier_password=None, admin_pin=None)
 
 
 @pytest.fixture

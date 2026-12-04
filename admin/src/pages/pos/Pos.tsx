@@ -809,7 +809,15 @@ function HistoryDrawer({
             title: '',
             dataIndex: 'status',
             render: (v, r) =>
-              v === 'cancelled' ? <Tag color="red">bekor</Tag> : num(r.debt_amount) > 0 ? <Tag color="orange">nasiya</Tag> : null,
+              v === 'cancelled' ? (
+                <Tag color="red">bekor</Tag>
+              ) : v === 'returned' ? (
+                <Tag color="purple">qaytarilgan</Tag>
+              ) : v === 'partially_returned' ? (
+                <Tag color="gold">qisman qaytarilgan</Tag>
+              ) : num(r.debt_amount) > 0 ? (
+                <Tag color="orange">nasiya</Tag>
+              ) : null,
           },
         ]}
       />

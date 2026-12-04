@@ -7,6 +7,8 @@ from apps.core.models import CreatedModel, TimeStampedModel, money, percent, qty
 class Sale(TimeStampedModel):
     class Status(models.TextChoices):
         COMPLETED = "completed", "Yakunlangan"
+        PARTIALLY_RETURNED = "partially_returned", "Qisman qaytarilgan"
+        RETURNED = "returned", "To'liq qaytarilgan"
         CANCELLED = "cancelled", "Bekor qilingan"
 
     number = models.CharField(max_length=30, unique=True)
@@ -14,7 +16,7 @@ class Sale(TimeStampedModel):
     cashier = user_fk(related_name="sales")
     customer = models.ForeignKey("customers.Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="sales")
     price_type = models.ForeignKey("catalog.PriceType", on_delete=models.PROTECT, related_name="+")
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.COMPLETED)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.COMPLETED)
     subtotal = money()
     items_discount = money()
     receipt_discount = money()
@@ -53,6 +55,10 @@ class Sale(TimeStampedModel):
     @property
     def debt_remaining(self):
         return self.debt_amount - self.debt_paid_amount
+
+
+# Bekor qilinmagan (savdo hisobiga kiradigan) cheklar. Qaytarishlar alohida hujjat sifatida ayriladi.
+SALE_ACTIVE_STATUSES = (Sale.Status.COMPLETED, Sale.Status.PARTIALLY_RETURNED, Sale.Status.RETURNED)
 
 
 class SaleItem(models.Model):
@@ -131,7 +137,6 @@ class SaleReturn(CreatedModel):
 
     def __str__(self):
         return self.number
-
 
 class SaleReturnItem(models.Model):
     sale_return = models.ForeignKey(SaleReturn, on_delete=models.CASCADE, related_name="items")

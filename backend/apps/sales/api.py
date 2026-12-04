@@ -14,7 +14,7 @@ from apps.core.exceptions import BusinessError
 from apps.users.api import resolve_approver
 
 from . import services
-from .models import FiscalReceipt, Sale, SaleItem, SalePayment, SaleReturn, SaleReturnItem
+from .models import SALE_ACTIVE_STATUSES, FiscalReceipt, Sale, SaleItem, SalePayment, SaleReturn, SaleReturnItem
 
 
 class SaleItemSerializer(serializers.ModelSerializer):
@@ -194,7 +194,7 @@ class SaleFilter(df.FilterSet):
 
         if not value:
             return qs
-        return qs.filter(status="completed", debt_amount__gt=F("debt_paid_amount"), debt_due_date__lt=timezone.localdate())
+        return qs.filter(status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount"), debt_due_date__lt=timezone.localdate())
 
 
 class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

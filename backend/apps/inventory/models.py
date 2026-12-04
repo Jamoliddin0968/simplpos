@@ -43,9 +43,15 @@ class StockMovement(CreatedModel):
         WRITE_OFF = "write_off", "Hisobdan chiqarish"
         OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
 
+    class Status(models.TextChoices):
+        DONE = "done", "Bajarildi"
+        # Hujjat bekor qilingan: qoldiq teskari harakat bilan qaytarilgan (masalan, "Sotuv bekor qilindi")
+        CANCELLED = "cancelled", "Bekor qilingan"
+
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="movements")
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="movements")
     type = models.CharField(max_length=20, choices=Type.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DONE, db_index=True)
     quantity = qty()  # + kirim, − chiqim (asosiy birlikda)
     balance_after = qty()
     cost_price = money()
