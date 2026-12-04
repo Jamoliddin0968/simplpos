@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import F, Sum
 
+from apps.cashbox.services import lock_open_shift
 from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2
@@ -74,6 +75,8 @@ def receive_payment(customer: Customer, *, payment_method, amount, user, shift=N
     amount = r2(amount)
     if amount <= 0:
         raise BusinessError("Summa musbat bo'lishi kerak.")
+    if shift is not None:
+        shift = lock_open_shift(shift.pk)
     customer = lock_customer(customer.pk)
     payment = CustomerPayment.objects.create(
         number=DocumentSequence.next("customer_payment"),
@@ -91,6 +94,8 @@ def receive_payment(customer: Customer, *, payment_method, amount, user, shift=N
 
 @transaction.atomic
 def cancel_payment(payment: CustomerPayment, *, user, reason="") -> CustomerPayment:
+    if payment.shift_id is not None:
+        lock_open_shift(payment.shift_id)
     payment = CustomerPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != CustomerPayment.Status.ACTIVE:
         raise BusinessError("To'lov allaqachon bekor qilingan.")

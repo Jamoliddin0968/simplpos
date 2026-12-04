@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -8,7 +9,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.utils import audit
 
 from .models import CashOperation, CashRegister, Expense, ExpenseCategory, PaymentMethod, Shift
-from .services import cash_operation, change_cashier, close_shift, current_shift, open_shift, require_open_shift, shift_report
+from .services import cash_operation, change_cashier, close_shift, current_shift, lock_open_shift, open_shift, shift_report
 
 User = get_user_model()
 
@@ -95,9 +96,6 @@ class ExpenseSerializer(serializers.ModelSerializer):
         read_only_fields = ["created_by", "status"]
 
     def validate(self, attrs):
-        shift = attrs.get("shift")
-        if shift:
-            require_open_shift(shift)
         if attrs["amount"] <= 0:
             raise serializers.ValidationError({"amount": "Summa musbat bo'lishi kerak."})
         return attrs
@@ -155,8 +153,7 @@ class ShiftViewSet(viewsets.ReadOnlyModelViewSet):
     def close(self, request, pk=None):
         s = CloseShiftSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        actual = {int(k): v for k, v in s.validated_data["actual"].items()}
-        shift = close_shift(self.get_object(), request.user, actual, s.validated_data.get("note", ""))
+        shift = close_shift(self.get_object(), request.user, s.validated_data["actual"], s.validated_data.get("note", ""))
         audit(request.user, "close_shift", shift)
         return Response(shift_report(shift))
 
@@ -186,16 +183,22 @@ class ExpenseViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Cr
     search_fields = ["description"]
     required_perms = {"read": "expense.manage", "create": "expense.create", "cancel": "expense.manage"}
 
+    @transaction.atomic
     def perform_create(self, serializer):
+        shift = serializer.validated_data.get("shift")
+        if shift is not None:
+            lock_open_shift(shift.pk)
         serializer.save(created_by=self.request.user)
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def cancel(self, request, pk=None):
         exp = self.get_object()
+        if exp.shift_id is not None:
+            lock_open_shift(exp.shift_id)
+        exp = Expense.objects.select_for_update().get(pk=exp.pk)
         if exp.status == Expense.Status.CANCELLED:
             raise BusinessError("Xarajat allaqachon bekor qilingan.")
-        if exp.shift and exp.shift.status != Shift.Status.OPEN:
-            raise BusinessError("Smena yopilgan — xarajatni bekor qilib bo'lmaydi.")
         exp.status = Expense.Status.CANCELLED
         exp.save(update_fields=["status", "updated_at"])
         audit(request.user, "cancel", exp)

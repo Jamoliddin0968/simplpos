@@ -84,8 +84,13 @@ export function toArray<T>(d: T[] | Page<T> | null | undefined): T[] {
 }
 
 export async function fetchAll<T>(url: string, params?: Record<string, unknown>): Promise<T[]> {
-  const { data } = await api.get(url, { params: { page_size: 500, ...params } })
-  return toArray<T>(data)
+  const results: T[] = []
+  for (let page = 1; ; page++) {
+    const { data } = await api.get<T[] | Page<T>>(url, { params: { ...params, page_size: 500, page } })
+    if (Array.isArray(data)) return data
+    results.push(...data.results)
+    if (!data.next) return results
+  }
 }
 
 /** Bo'sh qiymatlarni olib tashlaydi (query params uchun). */

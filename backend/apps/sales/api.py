@@ -1,7 +1,12 @@
+import hashlib
+import json
+
+from django.db import transaction
 from django.db.models import F
 from django_filters import rest_framework as df
-from rest_framework import mixins, serializers, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
 from apps.cashbox.models import Shift
@@ -90,7 +95,7 @@ class QuoteInSerializer(serializers.Serializer):
     customer_id = serializers.IntegerField(required=False, allow_null=True)
     receipt_discount = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, default=0)
     approver_username = serializers.CharField(required=False, allow_blank=True)
-    approver_pin = serializers.CharField(required=False, allow_blank=True)
+    approver_pin = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
 
 class SaleInSerializer(QuoteInSerializer):
@@ -98,6 +103,7 @@ class SaleInSerializer(QuoteInSerializer):
     payments = PaymentInSerializer(many=True, required=False, default=list)
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     note = serializers.CharField(required=False, allow_blank=True, default="")
+    idempotency_key = serializers.UUIDField(required=False, write_only=True)
 
 
 class ReturnLineSerializer(serializers.Serializer):
@@ -223,17 +229,33 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                                receipt_discount=d.get("receipt_discount", 0), approver=self._approver(d))
         return Response(_quote_response(q))
 
+    @transaction.atomic
     def create(self, request):
         s = SaleInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        shift = Shift.objects.filter(pk=d["shift_id"]).first()
+        key = d.get("idempotency_key")
+        shifts = Shift.objects.select_for_update() if key else Shift.objects.all()
+        shift = shifts.filter(pk=d["shift_id"]).first()
         if not shift:
             raise BusinessError("Smena topilmadi.")
+        fingerprint = ""
+        if key:
+            # Only store a fingerprint of data that affects the sale. Never include the approval PIN.
+            fingerprint = hashlib.sha256(json.dumps(s.data, sort_keys=True).encode()).hexdigest()
+            previous = Sale.objects.filter(shift=shift, cashier=request.user, idempotency_key=key).first()
+            if previous:
+                if previous.request_fingerprint != fingerprint:
+                    return Response(
+                        {"detail": "Bu amal identifikatori boshqa chek maʼlumotlari bilan ishlatilgan."},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+                return Response(SaleDetailSerializer(previous).data, status=status.HTTP_200_OK)
         sale = services.create_sale(
             user=request.user, shift=shift, items=d["items"], payments=d.get("payments", []),
             customer_id=d.get("customer_id"), receipt_discount=d.get("receipt_discount", 0), approver=self._approver(d),
             debt_due_date=d.get("debt_due_date"), note=d.get("note", ""),
+            idempotency_key=key, request_fingerprint=fingerprint,
         )
         return Response(SaleDetailSerializer(Sale.objects.get(pk=sale.pk)).data, status=201)
 
@@ -253,7 +275,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         shift = Shift.objects.filter(pk=d["shift_id"]).first()
         if not shift:
             raise BusinessError("Smena topilmadi.")
-        sale = Sale.objects.get(pk=pk)  # qaytarishda boshqa kassir chekini ham topish kerak
+        sale = get_object_or_404(Sale, pk=pk)  # qaytarishda boshqa kassir chekini ham topish kerak
         ret = services.create_return(sale, user=request.user, shift=shift, items=d["items"],
                                      refund_method_id=d.get("refund_method_id"), reason=d["reason"])
         return Response(SaleReturnSerializer(ret).data, status=201)

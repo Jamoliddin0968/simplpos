@@ -1,4 +1,5 @@
 import { Alert, Button, Col, DatePicker, Divider, Input, Modal, Row, Space, Statistic, Typography } from 'antd'
+import { isAxiosError } from 'axios'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api/client'
@@ -11,6 +12,14 @@ import { fmtMoney, num, toApiDate } from '../../lib/format'
 import type { Cart } from './useCart'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
+
+function checkoutKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
 
 /**
  * Aralash to'lov: har bir usulga summa. Naqd uchun "berilgan pul" kiritiladi — qaytim hisoblanadi.
@@ -41,6 +50,8 @@ export function PaymentDialog({
   const [dueDate, setDueDate] = useState<Dayjs | null>(null)
   const [saving, setSaving] = useState(false)
   const cashRef = useRef<NumInputRef>(null)
+  const submitting = useRef(false)
+  const attempt = useRef<{ payload: string; key: string } | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -83,7 +94,8 @@ export function PaymentDialog({
   const missingRef = nonCash.find((m) => m.requires_reference && num(amounts[m.id]) > 0 && !refs[m.id]?.trim())
 
   const submit = async () => {
-    if (overpaid || debtProblem || missingRef) return
+    if (submitting.current || !cart.quote || overpaid || debtProblem || missingRef) return
+    submitting.current = true
     setSaving(true)
     try {
       const payments = [
@@ -94,7 +106,7 @@ export function PaymentDialog({
           ? [{ payment_method_id: cashMethod.id, amount: String(cashApplied), received_amount: String(given) }]
           : []),
       ]
-      const { data } = await api.post<Sale>('sales/', {
+      const payload = {
         shift_id: shiftId,
         items: cart.payloadItems(),
         customer_id: cart.customer?.id ?? null,
@@ -103,11 +115,23 @@ export function PaymentDialog({
         approver_pin: cart.approver?.pin || undefined,
         payments,
         debt_due_date: debt > 0 ? toApiDate(dueDate) : undefined,
-      })
+      }
+      const signature = JSON.stringify(payload)
+      if (attempt.current && attempt.current.payload !== signature) {
+        showError(new Error("Oldingi sotuv natijasi noma'lum. Avval o'sha ma'lumotlar bilan qayta yuboring."))
+        return
+      }
+      attempt.current ??= { payload: signature, key: checkoutKey() }
+      const { data } = await api.post<Sale>('sales/', { ...payload, idempotency_key: attempt.current.key })
+      attempt.current = null
       onDone(data)
     } catch (e) {
+      if (isAxiosError(e) && e.response && [400, 403, 404, 422].includes(e.response.status)) {
+        attempt.current = null
+      }
       showError(e)
     } finally {
+      submitting.current = false
       setSaving(false)
     }
   }
@@ -117,13 +141,13 @@ export function PaymentDialog({
       open={open}
       title="To'lov"
       width={620}
-      onCancel={onClose}
+      onCancel={() => { if (!submitting.current) onClose() }}
       afterOpenChange={(o) => o && cashRef.current?.select()}
       destroyOnHidden
       maskClosable={false}
       footer={
         <Space>
-          <Button onClick={onClose}>Bekor (Esc)</Button>
+          <Button disabled={saving} onClick={onClose}>Bekor (Esc)</Button>
           <Button
             type="primary"
             size="large"

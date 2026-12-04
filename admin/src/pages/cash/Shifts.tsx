@@ -120,7 +120,7 @@ export function CloseShiftForm({ report }: { report: ShiftReport }) {
             width: 200,
             render: (_, r) => (
               <Form.Item name={['actual', String(r.payment_method_id)]} rules={[{ required: true, message: 'Kiriting' }]} noStyle>
-                <MoneyInput />
+                <MoneyInput min={undefined} />
               </Form.Item>
             ),
           },
@@ -273,11 +273,6 @@ export default function Shifts() {
         title={`Smenani yopish: #${closing?.shift.id ?? ''} · ${closing?.shift.cash_register_name ?? ''}`}
         okText="Smenani yopish (Z-hisobot)"
         okDanger
-        initialValues={
-          closing
-            ? { actual: Object.fromEntries(closing.report.by_method.map((m) => [String(m.payment_method_id), String(num(m.expected))])) }
-            : undefined
-        }
         onClose={() => setClosing(null)}
         onSubmit={async (v) => {
           const { data } = await api.post<ShiftReport>(`shifts/${closing!.shift.id}/close/`, {

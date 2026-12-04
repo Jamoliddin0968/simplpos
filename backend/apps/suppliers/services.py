@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.cashbox.services import lock_open_shift
 from apps.catalog.models import PriceHistory, PriceType
 from apps.catalog.services import set_price
 from apps.core.exceptions import BusinessError
@@ -45,11 +46,10 @@ def receive_purchase(purchase: Purchase, user) -> Purchase:
     purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
     if purchase.status != Purchase.Status.DRAFT:
         raise BusinessError("Faqat qoralama kirim qabul qilinadi.")
-    items = list(purchase.items.select_related("package", "product"))
-    if not items:
+    if not purchase.items.exists():
         raise BusinessError("Kirimda qator yo'q.")
     recalc_purchase(purchase)
-    items = list(purchase.items.select_related("package", "product"))
+    items = list(purchase.items.select_related("package", "product").order_by("id"))
     products = lock_products([i.product_id for i in items])
     retail = PriceType.default()
     for item in items:
@@ -97,6 +97,8 @@ def pay_supplier(supplier: Supplier, *, payment_method, amount, user, purchase=N
         raise BusinessError("Summa musbat bo'lishi kerak.")
     if purchase and purchase.supplier_id != supplier.id:
         raise BusinessError("Kirim boshqa ta'minotchiga tegishli.")
+    if shift is not None:
+        shift = lock_open_shift(shift.pk)
     supplier = lock_supplier(supplier.pk)
     payment = SupplierPayment.objects.create(
         number=DocumentSequence.next("supplier_payment"),
@@ -109,6 +111,8 @@ def pay_supplier(supplier: Supplier, *, payment_method, amount, user, purchase=N
 
 @transaction.atomic
 def cancel_supplier_payment(payment: SupplierPayment, user, reason="") -> SupplierPayment:
+    if payment.shift_id is not None:
+        lock_open_shift(payment.shift_id)
     payment = SupplierPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != SupplierPayment.Status.ACTIVE:
         raise BusinessError("To'lov allaqachon bekor qilingan.")

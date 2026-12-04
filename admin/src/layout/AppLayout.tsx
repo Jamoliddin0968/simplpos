@@ -1,5 +1,5 @@
 import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ShopOutlined, ShoppingCartOutlined, UserOutlined } from '@ant-design/icons'
-import { Avatar, Button, Layout, Menu, Space, Spin, Typography, theme, type MenuProps } from 'antd'
+import { Avatar, Button, Drawer, Grid, Layout, Menu, Space, Spin, Typography, theme, type MenuProps } from 'antd'
 import { Suspense, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -12,7 +12,9 @@ export function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { token } = theme.useToken()
+  const narrow = Grid.useBreakpoint().md === false
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pos_admin_sider') === '1')
+  const [navigationOpen, setNavigationOpen] = useState(false)
 
   const items: MenuProps['items'] = useMemo(
     () =>
@@ -34,13 +36,33 @@ export function AppLayout() {
   const [openKeys, setOpenKeys] = useState<string[]>(openGroup ? [openGroup] : [])
 
   const toggle = () => {
+    if (narrow) {
+      setNavigationOpen((open) => !open)
+      return
+    }
     localStorage.setItem('pos_admin_sider', collapsed ? '0' : '1')
     setCollapsed(!collapsed)
   }
 
+  const navigation = (compact: boolean, color: 'dark' | 'light') => (
+    <Menu
+      theme={color}
+      mode="inline"
+      items={items}
+      selectedKeys={[selected]}
+      openKeys={compact ? undefined : openKeys}
+      onOpenChange={(keys) => setOpenKeys(keys)}
+      onClick={({ key }) => {
+        setNavigationOpen(false)
+        navigate(key)
+      }}
+    />
+  )
+
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sider
+        className="admin-desktop-nav"
         collapsible
         collapsed={collapsed}
         trigger={null}
@@ -52,17 +74,19 @@ export function AppLayout() {
           <ShopOutlined style={{ fontSize: 22 }} />
           {!collapsed && <span>POS Admin</span>}
         </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          items={items}
-          selectedKeys={[selected]}
-          openKeys={collapsed ? undefined : openKeys}
-          onOpenChange={(k) => setOpenKeys(k as string[])}
-          onClick={(e) => navigate(e.key)}
-        />
+        {navigation(collapsed, 'dark')}
       </Sider>
-      <Layout>
+      <Drawer
+        placement="left"
+        width={280}
+        title="POS Admin"
+        open={narrow && navigationOpen}
+        onClose={() => setNavigationOpen(false)}
+        styles={{ body: { padding: 0 } }}
+      >
+        {navigation(false, 'light')}
+      </Drawer>
+      <Layout style={{ minWidth: 0 }}>
         <Header
           style={{
             background: token.colorBgContainer,
@@ -76,7 +100,13 @@ export function AppLayout() {
             zIndex: 10,
           }}
         >
-          <Button type="text" icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />} onClick={toggle} />
+          <Button
+            type="text"
+            aria-label="Menyu"
+            aria-expanded={narrow ? navigationOpen : !collapsed}
+            icon={narrow || collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            onClick={toggle}
+          />
           <Space>
             {can('sale.create') && (
               <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/pos')}>
@@ -84,7 +114,7 @@ export function AppLayout() {
               </Button>
             )}
             <Avatar size="small" icon={<UserOutlined />} style={{ background: token.colorPrimary }} />
-            <span>
+            <span className="admin-user-name">
               <Typography.Text strong>{user?.full_name || user?.username}</Typography.Text>
               <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
                 {user?.is_superuser ? 'Superadmin' : user?.role_name}
@@ -102,7 +132,7 @@ export function AppLayout() {
             </Button>
           </Space>
         </Header>
-        <Content style={{ padding: 20 }}>
+        <Content className="admin-content">
           <Suspense fallback={<div style={{ textAlign: 'center', padding: 80 }}><Spin size="large" /></div>}>
             <Outlet />
           </Suspense>
