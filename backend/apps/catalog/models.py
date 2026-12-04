@@ -47,7 +47,6 @@ class Product(TimeStampedModel):
     ikpu_code = models.CharField(max_length=20, blank=True)
     vat_percent = percent()
     min_stock = qty()
-    stock_quantity = qty()  # keshlangan: Σ Batch.remaining_quantity
     last_cost_price = money()
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
@@ -57,6 +56,12 @@ class Product(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    @property
+    def stock_quantity(self):
+        """Umumiy qoldiq — `inventory.Stock` modelidan (ro'yxatlarda `select_related("stock")` qiling)."""
+        stock = getattr(self, "stock", None)
+        return stock.quantity if stock is not None else Decimal("0")
 
     @property
     def base_package(self):

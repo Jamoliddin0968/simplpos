@@ -171,8 +171,8 @@ class DashboardView(ReportView):
             "debtors_total": D(Customer.objects.filter(debt_balance__gt=0).aggregate(s=Sum("debt_balance"))["s"]),
             "debtors_count": Customer.objects.filter(debt_balance__gt=0).count(),
             "overdue_count": sales.filter(debt_amount__gt=F("debt_paid_amount"), debt_due_date__lt=today).count(),
-            "low_stock_count": Product.objects.filter(is_active=True, min_stock__gt=0, stock_quantity__lt=F("min_stock")).count(),
-            "expiring_count": Batch.objects.filter(remaining_quantity__gt=0, expiry_date__lte=warn).count(),
+            "low_stock_count": Product.objects.filter(is_active=True, min_stock__gt=0, stock__quantity__lt=F("min_stock")).count(),
+            "expiring_count": Batch.objects.filter(stock__quantity__gt=0, expiry_date__lte=warn).count(),
             "open_shifts": list(Shift.objects.filter(status="open").values("id", "cash_register__name", "opened_at")),
             "chart": chart,
         }
@@ -291,10 +291,10 @@ class AbcReportView(ReportView):
         dead_days = int(request.query_params.get("dead_days") or 30)
         since = timezone.now() - timedelta(days=dead_days)
         dead = (
-            Product.objects.filter(is_active=True, stock_quantity__gt=0)
+            Product.objects.filter(is_active=True, stock__quantity__gt=0)
             .annotate(last_sale=Max("sale_items__sale__created_at", filter=Q(sale_items__sale__status__in=SALE_ACTIVE_STATUSES)))
             .filter(Q(last_sale__lt=since) | Q(last_sale__isnull=True))
-            .values("id", "name", "stock_quantity", "last_sale")
+            .values("id", "name", "last_sale", stock_quantity=F("stock__quantity"))
             .order_by("last_sale")[:200]
         )
         return Response({"date_from": date_from, "date_to": date_to, "rows": rows, "dead_stock": list(dead)})
@@ -307,8 +307,8 @@ class StockReportView(ReportView):
         from apps.catalog.models import Product
         from apps.inventory.models import Batch
 
-        value_expr = ExpressionWrapper(F("remaining_quantity") * F("cost_price"), output_field=DecimalField(max_digits=20, decimal_places=2))
-        batches = Batch.objects.filter(remaining_quantity__gt=0)
+        value_expr = ExpressionWrapper(F("stock__quantity") * F("cost_price"), output_field=DecimalField(max_digits=20, decimal_places=2))
+        batches = Batch.objects.filter(stock__quantity__gt=0)
         by_category = list(
             batches.values("product__category__name").annotate(value=Coalesce(Sum(value_expr), ZERO_DEC), items=Count("product", distinct=True))
             .order_by("-value")
@@ -317,12 +317,12 @@ class StockReportView(ReportView):
         from apps.core.models import Store
 
         warn = today + timedelta(days=Store.load().expiry_warning_days)
-        low = Product.objects.filter(is_active=True, min_stock__gt=0, stock_quantity__lt=F("min_stock")).values(
-            "id", "name", "stock_quantity", "min_stock")
-        expiring = batches.filter(expiry_date__lte=warn).select_related("product").order_by("expiry_date")
+        low = Product.objects.filter(is_active=True, min_stock__gt=0, stock__quantity__lt=F("min_stock")).values(
+            "id", "name", "min_stock", stock_quantity=F("stock__quantity"))
+        expiring = batches.filter(expiry_date__lte=warn).select_related("product", "stock").order_by("expiry_date")
         return Response({
             "total_value": D(batches.aggregate(v=Sum(value_expr))["v"]),
-            "products_in_stock": Product.objects.filter(stock_quantity__gt=0).count(),
+            "products_in_stock": Product.objects.filter(stock__quantity__gt=0).count(),
             "by_category": by_category,
             "low_stock": list(low[:500]),
             "expiring": [
@@ -344,22 +344,23 @@ class StockBalanceView(ReportView):
     """
 
     perm = "product.view"
-    ORDERING = {"name", "-name", "stock_quantity", "-stock_quantity", "cost_value", "-cost_value",
-                "retail_value", "-retail_value"}
+    # API nomi -> annotatsiya/maydon
+    ORDERING = {"name": "name", "stock_quantity": "on_hand", "cost_value": "cost_value", "retail_value": "retail_value"}
 
     def get(self, request):
         from django.db.models import OuterRef, Subquery
 
         from apps.catalog.models import Product, ProductPrice
-        from apps.inventory.models import Batch
+        from apps.inventory.models import BatchStock
 
         from .pagination import DefaultPagination
 
         money = DecimalField(max_digits=20, decimal_places=2)
+        # Tannarxdagi qiymat: partiya qoldiqlari (BatchStock) × partiya tannarxi
         batch_value = (
-            Batch.objects.filter(product=OuterRef("pk"), remaining_quantity__gt=0)
+            BatchStock.objects.filter(product=OuterRef("pk"), quantity__gt=0)
             .values("product")
-            .annotate(v=Sum(ExpressionWrapper(F("remaining_quantity") * F("cost_price"), output_field=money)))
+            .annotate(v=Sum(ExpressionWrapper(F("quantity") * F("batch__cost_price"), output_field=money)))
             .values("v")
         )
         retail = (
@@ -371,12 +372,14 @@ class StockBalanceView(ReportView):
             Product.objects.filter(is_active=True)
             .select_related("category", "unit")
             .annotate(
+                # Umumiy qoldiq — Stock modelidan
+                on_hand=Coalesce(F("stock__quantity"), ZERO_DEC, output_field=DecimalField(max_digits=12, decimal_places=3)),
                 cost_value=Coalesce(Subquery(batch_value, output_field=money), ZERO_DEC),
                 retail_price=Subquery(retail, output_field=money),
             )
             .annotate(
                 retail_value=Coalesce(
-                    ExpressionWrapper(F("stock_quantity") * F("retail_price"), output_field=money), ZERO_DEC
+                    ExpressionWrapper(F("on_hand") * F("retail_price"), output_field=money), ZERO_DEC
                 )
             )
         )
@@ -387,21 +390,21 @@ class StockBalanceView(ReportView):
         if p.get("category"):
             qs = qs.filter(category_id=p["category"])
         if p.get("in_stock") in ("1", "true"):
-            qs = qs.filter(stock_quantity__gt=0)
+            qs = qs.filter(on_hand__gt=0)
         if p.get("low") in ("1", "true"):
-            qs = qs.filter(min_stock__gt=0, stock_quantity__lt=F("min_stock"))
+            qs = qs.filter(min_stock__gt=0, on_hand__lt=F("min_stock"))
 
         totals = qs.aggregate(cost=Sum("cost_value"), retail=Sum("retail_value"))
         by_unit = list(
-            qs.filter(stock_quantity__gt=0).values("unit__short_name")
-            .annotate(quantity=Sum("stock_quantity"), products=Count("id")).order_by("-products")
+            qs.filter(on_hand__gt=0).values("unit__short_name")
+            .annotate(quantity=Sum("on_hand"), products=Count("id")).order_by("-products")
         )
         show_cost = request.user.has_code("stock.view_cost")
         summary = {
             "products": qs.count(),
-            "in_stock": qs.filter(stock_quantity__gt=0).count(),
-            "out_of_stock": qs.filter(stock_quantity__lte=0).count(),
-            "low_stock": qs.filter(min_stock__gt=0, stock_quantity__lt=F("min_stock")).count(),
+            "in_stock": qs.filter(on_hand__gt=0).count(),
+            "out_of_stock": qs.filter(on_hand__lte=0).count(),
+            "low_stock": qs.filter(min_stock__gt=0, on_hand__lt=F("min_stock")).count(),
             "retail_value": D(totals["retail"]),
             "cost_value": D(totals["cost"]) if show_cost else None,
             "by_unit": [
@@ -409,8 +412,9 @@ class StockBalanceView(ReportView):
             ],
         }
 
-        ordering = p.get("ordering")
-        qs = qs.order_by(ordering if ordering in self.ORDERING else "name", "id")
+        ordering = p.get("ordering") or ""
+        field = self.ORDERING.get(ordering.lstrip("-"), "name")
+        qs = qs.order_by(("-" if ordering.startswith("-") and ordering.lstrip("-") in self.ORDERING else "") + field, "id")
         paginator = DefaultPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         rows = [
@@ -420,9 +424,9 @@ class StockBalanceView(ReportView):
                 "sku": x.sku,
                 "category_name": x.category.name if x.category else None,
                 "unit": x.unit.short_name,
-                "stock_quantity": x.stock_quantity,
+                "stock_quantity": x.on_hand,
                 "min_stock": x.min_stock,
-                "is_low": x.min_stock > 0 and x.stock_quantity < x.min_stock,
+                "is_low": x.min_stock > 0 and x.on_hand < x.min_stock,
                 "retail_price": x.retail_price,
                 "retail_value": r2(x.retail_value),
                 "cost_value": r2(x.cost_value) if show_cost else None,

@@ -26,6 +26,9 @@ class BatchSerializer(serializers.ModelSerializer):
             "cost_price", "initial_quantity", "remaining_quantity", "received_at",
         ]
 
+    # Partiya qoldig'i — inventory.BatchStock modelidan
+    remaining_quantity = serializers.DecimalField(max_digits=12, decimal_places=3, read_only=True)
+
     def get_days_left(self, obj):
         return (obj.expiry_date - timezone.localdate()).days if obj.expiry_date else None
 
@@ -39,21 +42,22 @@ class BatchFilter(df.FilterSet):
         fields = ["product", "source"]
 
     def filter_available(self, qs, name, value):
-        return qs.filter(remaining_quantity__gt=0) if value else qs.filter(remaining_quantity=0)
+        return qs.filter(stock__quantity__gt=0) if value else qs.exclude(stock__quantity__gt=0)
 
     def filter_expiring(self, qs, name, value):
         if not value:
             return qs
         limit = timezone.localdate() + timedelta(days=Store.load().expiry_warning_days)
-        return qs.filter(remaining_quantity__gt=0, expiry_date__lte=limit)
+        return qs.filter(stock__quantity__gt=0, expiry_date__lte=limit)
 
 
 class BatchViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Batch.objects.select_related("product").order_by("expiry_date", "received_at")
+    queryset = Batch.objects.select_related("product", "stock").order_by("expiry_date", "received_at")
     serializer_class = BatchSerializer
     filterset_class = BatchFilter
     search_fields = ["product__name", "batch_number"]
     ordering_fields = ["expiry_date", "received_at", "remaining_quantity"]
+    ordering_aliases = {"remaining_quantity": "stock__quantity"}
     required_perms = {"*": "report.stock"}
 
 

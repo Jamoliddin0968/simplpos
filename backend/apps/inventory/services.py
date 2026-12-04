@@ -12,7 +12,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2, r3
 
-from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff
+from .models import Batch, BatchStock, Inventory, InventoryItem, Stock, StockMovement, WriteOff
 
 
 @dataclass
@@ -28,24 +28,36 @@ def lock_products(product_ids) -> dict[int, Product]:
     return {p.id: p for p in Product.objects.select_for_update().filter(id__in=ids).order_by("id")}
 
 
+def current_stock(product: Product) -> Decimal:
+    """Tovarning umumiy qoldig'i bazadan (keshsiz)."""
+    return D(Stock.objects.filter(product=product).values_list("quantity", flat=True).first())
+
+
 def _move(product: Product, batch: Batch, quantity: Decimal, mtype: str, user, doc: DocRef) -> StockMovement:
-    """Partiya va tovar qoldig'ini o'zgartiradi va jurnalga yozadi. Product oldindan bloklangan bo'lishi kerak."""
+    """Partiya qoldig'i (BatchStock) va umumiy qoldiqni (Stock) o'zgartiradi, jurnalga yozadi.
+
+    Product oldindan bloklangan bo'lishi kerak (`lock_products`).
+    """
     quantity = r3(quantity)
-    new_remaining = batch.remaining_quantity + quantity
-    if new_remaining < 0:
+    batch_stock, _ = BatchStock.objects.select_for_update().get_or_create(batch=batch, defaults={"product": product})
+    if batch_stock.quantity + quantity < 0:
         raise BusinessError(f"'{product.name}' partiyasida yetarli qoldiq yo'q.")
-    batch.remaining_quantity = new_remaining
-    batch.save(update_fields=["remaining_quantity", "updated_at"])
-    product.stock_quantity = r3(product.stock_quantity + quantity)
-    if product.stock_quantity < 0:
+    stock, _ = Stock.objects.select_for_update().get_or_create(product=product)
+    if stock.quantity + quantity < 0:
         raise BusinessError(f"'{product.name}' qoldig'i yetarli emas.")
-    product.save(update_fields=["stock_quantity", "updated_at"])
+    batch_stock.quantity = r3(batch_stock.quantity + quantity)
+    batch_stock.save(update_fields=["quantity", "updated_at"])
+    stock.quantity = r3(stock.quantity + quantity)
+    stock.save(update_fields=["quantity", "updated_at"])
+    # Obyektlardagi keshni yangilash: keyingi o'qishlar (product.stock_quantity, batch.remaining_quantity) to'g'ri bo'lsin
+    batch.stock = batch_stock
+    product.stock = stock
     return StockMovement.objects.create(
         product=product,
         batch=batch,
         type=mtype,
         quantity=quantity,
-        balance_after=product.stock_quantity,
+        balance_after=stock.quantity,
         cost_price=batch.cost_price,
         document_type=doc.type,
         document_id=doc.id,
@@ -82,19 +94,25 @@ def add_batch(
         expiry_date=expiry_date,
         cost_price=r2(cost_price),
         initial_quantity=quantity,
-        remaining_quantity=ZERO,
         received_at=timezone.now(),
     )
     _move(product, batch, quantity, mtype, user, doc)
     return batch
 
 
-def fefo_batches(product: Product):
-    return (
-        Batch.objects.select_for_update()
-        .filter(product=product, remaining_quantity__gt=0)
-        .order_by(F("expiry_date").asc(nulls_last=True), "received_at", "id")
+def fefo_batches(product: Product) -> list[Batch]:
+    """Qoldig'i bor partiyalar FEFO tartibida (muddati yaqini birinchi); partiya qoldiqlari bloklanadi."""
+    rows = (
+        BatchStock.objects.select_for_update()
+        .filter(product=product, quantity__gt=0)
+        .select_related("batch")
+        .order_by(F("batch__expiry_date").asc(nulls_last=True), "batch__received_at", "batch_id")
     )
+    batches = []
+    for bs in rows:
+        bs.batch.stock = bs
+        batches.append(bs.batch)
+    return batches
 
 
 def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) -> list[tuple[Batch, Decimal]]:
@@ -102,10 +120,9 @@ def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) ->
     need = r3(quantity)
     if need <= 0:
         raise BusinessError("Miqdor musbat bo'lishi kerak.")
-    if product.stock_quantity < need:
-        raise BusinessError(
-            f"'{product.name}' qoldig'i yetarli emas: mavjud {product.stock_quantity}, kerak {need}."
-        )
+    available = current_stock(product)
+    if available < need:
+        raise BusinessError(f"'{product.name}' qoldig'i yetarli emas: mavjud {available}, kerak {need}.")
     taken: list[tuple[Batch, Decimal]] = []
     for batch in fefo_batches(product):
         if need <= 0:
@@ -181,13 +198,13 @@ def start_inventory(inventory: Inventory) -> Inventory:
     inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
     if inv.status != Inventory.Status.DRAFT:
         raise BusinessError("Inventarizatsiya allaqachon boshlangan.")
-    products = Product.objects.filter(is_active=True)
+    products = Product.objects.filter(is_active=True).select_related("stock")
     if inv.category_id:
         products = products.filter(category_id__in=inv.category.descendant_ids())
     lines = []
     for p in products:
         if p.track_expiry:
-            for b in p.batches.filter(remaining_quantity__gt=0):
+            for b in p.batches.filter(stock__quantity__gt=0).select_related("stock"):
                 lines.append(InventoryItem(inventory=inv, product=p, batch=b, expected_quantity=b.remaining_quantity, cost_price=b.cost_price))
         else:
             lines.append(InventoryItem(inventory=inv, product=p, expected_quantity=p.stock_quantity, cost_price=p.last_cost_price))
