@@ -30,6 +30,7 @@ const user = {
     'shift.close',
     'cash.operation',
     'sale.return',
+    'sale.debt',
     'customer.payment',
     'customer.manage',
   ],
@@ -103,9 +104,14 @@ void main() {
     expect(ascii.decode(pdf.take(4).toList()), '%PDF');
   });
 
-  for (final width in [1440.0, 1024.0]) {
+  for (final (width, payment) in [
+    (1440.0, 'cash'),
+    (1024.0, 'card'),
+    (1280.0, 'mixed'),
+    (1100.0, 'debt'),
+  ]) {
     testWidgets(
-      'cashier uses POS screens and closes shift at ${width.toInt()} px',
+      'cashier uses POS screens and closes shift at ${width.toInt()} px ($payment)',
       (tester) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1;
@@ -129,11 +135,25 @@ void main() {
           'https://example.com',
           client: MockClient((request) async {
             final path = request.url.path;
+            if (path == '/api/v1/sales/quote/') {
+              final payload = map(jsonDecode(request.body));
+              if (minor(payload['receipt_discount']) > 0 &&
+                  payload['approver_pin'] != '1234') {
+                return response({'detail': 'Chegirma limitdan oshdi'}, 400);
+              }
+            }
             final result = switch (path) {
               '/api/v1/auth/login/' => {
                 'access': 'token',
                 'refresh': 'refresh',
-                'user': user,
+                'user': {
+                  ...user,
+                  if (payment == 'cash')
+                    'permissions': [
+                      ...user['permissions'] as List<String>,
+                      'sale.discount',
+                    ],
+                },
               },
               '/api/v1/cash-registers/' => [
                 {'id': 1, 'name': '1-kassa', 'is_active': true},
@@ -146,6 +166,13 @@ void main() {
                   'type': 'cash',
                   'is_active': true,
                   'requires_reference': false,
+                },
+                {
+                  'id': 2,
+                  'name': 'Karta',
+                  'type': 'card',
+                  'is_active': true,
+                  'requires_reference': true,
                 },
               ],
               '/api/v1/settings/' => {'name': 'Test do‘kon'},
@@ -171,7 +198,42 @@ void main() {
                   {'total': '12000', 'unit_price': '12000'},
                 ],
               },
-              '/api/v1/products/' => <Json>[],
+              '/api/v1/products/' => [
+                {'id': 8, 'name': 'Marked product'},
+              ],
+              '/api/v1/products/8/' => {
+                'id': 8,
+                'name': 'Marked product',
+                'stock_quantity': '10',
+                'requires_marking': true,
+                'packages': [
+                  {
+                    'id': 9,
+                    'name': 'single',
+                    'is_active': true,
+                    'is_base': true,
+                    'ratio': '1',
+                    'prices': [
+                      {'price': '12000'},
+                    ],
+                  },
+                  {
+                    'id': 10,
+                    'name': 'box',
+                    'is_active': true,
+                    'ratio': '2',
+                    'prices': [
+                      {'price': '24000'},
+                    ],
+                  },
+                ],
+              },
+              '/api/v1/customers/' when request.method == 'POST' => {
+                'id': 4,
+                'full_name': 'New Customer',
+                'phone': '+998901234567',
+                'default_debt_days': 7,
+              },
               '/api/v1/customers/' => [
                 {
                   'id': 3,
@@ -228,6 +290,7 @@ void main() {
           ),
         );
         Future<void> tap(String label) async {
+          await tester.pump();
           await tester.tap(find.text(label).last);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: label);
@@ -251,7 +314,24 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.f2);
         await tester.pumpAndSettle();
         expect(find.text('Tovar qidirish (F2)'), findsOneWidget);
-        await tap('Yopish');
+        await tap('Marked product');
+        await tap('single');
+        expect(find.text('Markirovka: Marked product'), findsOneWidget);
+        final markField = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        );
+        await tester.enterText(markField, 'DM-001');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Markirovka 1 / 1'), findsOneWidget);
+        final removeLine = find.byTooltip('O‘chirish').last;
+        await tester.ensureVisible(removeLine);
+        await tester.pumpAndSettle();
+        await tester.tap(removeLine);
+        await tester.pumpAndSettle();
+        expect(find.text('Marked product'), findsNothing);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.f4);
         await tester.pumpAndSettle();
@@ -260,7 +340,20 @@ void main() {
         expect(find.textContaining('Test Mijoz'), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.f4);
         await tester.pumpAndSettle();
-        await tap('Mijozsiz');
+        await tap('Yangi mijoz');
+        final customerFields = find.descendant(
+          of: find.byType(AlertDialog).last,
+          matching: find.byType(TextFormField),
+        );
+        await tester.enterText(customerFields.first, 'New Customer');
+        await tester.enterText(customerFields.last, '+998901234567');
+        await tap('Saqlash');
+        expect(requests['/api/v1/customers/']?['full_name'], 'New Customer');
+        if (payment != 'debt') {
+          await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+          await tester.pumpAndSettle();
+          await tap('Mijozsiz');
+        }
 
         await tester.sendKeyEvent(LogicalKeyboardKey.f8);
         await tester.pumpAndSettle();
@@ -319,19 +412,87 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
         expect(find.text('Sut'), findsOneWidget);
+        if (payment == 'cash') {
+          final receiptDiscount = find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is TextField && widget.decoration?.hintText == '0',
+              )
+              .last;
+          await tester.enterText(receiptDiscount, '100');
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+          await tap('Tasdiqlash');
+          expect(find.text("Menejer tasdig'i"), findsOneWidget);
+          await tap('Tasdiqlash');
+          expect(find.text('Login va PIN kiriting.'), findsOneWidget);
+          await tester.enterText(dialogFields().first, 'manager');
+          await tester.enterText(dialogFields().last, '1234');
+          await tap('Tasdiqlash');
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.pumpAndSettle();
+        }
         await tester.sendKeyEvent(LogicalKeyboardKey.f9);
         await tester.pumpAndSettle();
         expect(find.text("To'lov"), findsOneWidget);
-        await tester.tap(find.text('Yakunlash'));
-        await tester.pumpAndSettle();
-        expect(find.text('Chek S-000001'), findsOneWidget);
+        if (payment == 'card') {
+          await tap('Hammasi Karta');
+        } else if (payment == 'mixed') {
+          final fields = dialogFields();
+          await tester.enterText(fields.at(0), '7000');
+          await tester.enterText(fields.at(1), '5000');
+        }
+        if (payment == 'debt') {
+          await tester.enterText(dialogFields().first, '7000');
+        }
+        if (payment == 'card' || payment == 'mixed') {
+          final reference = find.byWidgetPredicate(
+            (widget) =>
+                widget is TextField &&
+                widget.decoration?.hintText == 'Tranzaksiya raqami',
+          );
+          await tester.enterText(reference, 'REF-7');
+        }
+        await tap(payment == 'debt' ? 'Nasiya bilan yakunlash' : 'Yakunlash');
+        expect(
+          find.text('Chek S-000001'),
+          findsOneWidget,
+          reason: tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.byType(Text),
+                ),
+              )
+              .map((text) => text.data)
+              .join(' | '),
+        );
         expect(checkout?['shift_id'], 2);
+        if (payment == 'cash') {
+          expect(checkout?['receipt_discount'], '100.00');
+          expect(checkout?['approver_username'], 'manager');
+          expect(checkout?['approver_pin'], '1234');
+        }
+        if (payment == 'debt') {
+          expect(checkout?['customer_id'], 4);
+          expect(
+            checkout?['debt_due_date'],
+            isoDate(DateTime.now().add(const Duration(days: 7))),
+          );
+        }
         expect(checkout?['payments'], [
-          {
-            'payment_method_id': 1,
-            'amount': '12000.00',
-            'received_amount': '12000.00',
-          },
+          if (payment == 'card' || payment == 'mixed')
+            {
+              'payment_method_id': 2,
+              'amount': payment == 'card' ? '12000.00' : '5000.00',
+              'transaction_ref': 'REF-7',
+            },
+          if (payment != 'card')
+            {
+              'payment_method_id': 1,
+              'amount': payment == 'cash' ? '12000.00' : '7000.00',
+              'received_amount': payment == 'cash' ? '12000.00' : '7000.00',
+            },
         ]);
         expect(
           checkout?['idempotency_key'],

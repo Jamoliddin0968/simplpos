@@ -396,75 +396,71 @@ Future<List<String>?> markProduct(BuildContext context, CartLine line) async {
   final codes = [...line.marks];
   final controller = TextEditingController();
   final need = line.count.round();
-  try {
-    return await showDialog<List<String>>(
-      context: context,
-      builder: (context) {
-        String? error;
-        return StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
-            title: Text('Markirovka: ${line.name}'),
-            content: modalBody(
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  info('DataMatrix kodlari', '${codes.length} / $need'),
-                  if (error != null) alert(error!),
-                  input(
-                    controller: controller,
-                    hint: 'Kodni skanerlang',
-                    autofocus: true,
-                    submit: (raw) {
-                      final code = raw.trim();
-                      controller.clear();
-                      if (code.isEmpty) return;
-                      if (codes.contains(code)) {
-                        setState(
-                          () => error = 'Bu kod allaqachon skanerlangan',
-                        );
-                      } else if (codes.length >= need) {
-                        setState(() => error = 'Faqat $need ta kod kerak');
-                      } else {
-                        setState(() {
-                          codes.add(code);
-                          error = null;
-                        });
-                        if (codes.length == need) {
-                          Navigator.pop(context, [...codes]);
-                        }
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<List<String>>(
+    context: context,
+    builder: (context) {
+      String? error;
+      return StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('Markirovka: ${line.name}'),
+          content: modalBody(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                info('DataMatrix kodlari', '${codes.length} / $need'),
+                if (error != null) alert(error!),
+                input(
+                  controller: controller,
+                  hint: 'Kodni skanerlang',
+                  autofocus: true,
+                  submit: (raw) {
+                    final code = raw.trim();
+                    controller.clear();
+                    if (code.isEmpty) return;
+                    if (codes.contains(code)) {
+                      setState(() => error = 'Bu kod allaqachon skanerlangan');
+                    } else if (codes.length >= need) {
+                      setState(() => error = 'Faqat $need ta kod kerak');
+                    } else {
+                      setState(() {
+                        codes.add(code);
+                        error = null;
+                      });
+                      if (codes.length == need) {
+                        Navigator.pop(context, [...codes]);
                       }
-                    },
-                  ),
-                  for (final code in codes.toList())
-                    ListTile(
-                      dense: true,
-                      title: Text(code),
-                      trailing: IconButton(
-                        tooltip: 'O‘chirish',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => setState(() => codes.remove(code)),
-                      ),
+                    }
+                  },
+                ),
+                for (final code in codes.toList())
+                  ListTile(
+                    dense: true,
+                    title: Text(code),
+                    trailing: IconButton(
+                      tooltip: 'O‘chirish',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => setState(() => codes.remove(code)),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-            actions: [
-              action('Bekor', () => Navigator.pop(context)),
-              action(
-                'Saqlash',
-                codes.length == need
-                    ? () => Navigator.pop(context, codes)
-                    : null,
-                primary: true,
-              ),
-            ],
           ),
-        );
-      },
-    );
-  } finally {
-    controller.dispose();
-  }
+          actions: [
+            action('Bekor', () => Navigator.pop(context)),
+            action(
+              'Saqlash',
+              codes.length == need ? () => Navigator.pop(context, codes) : null,
+              primary: true,
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  final result = navigator.push(route);
+  unawaited(route.completed.whenComplete(controller.dispose));
+  return result;
 }
 
 Future<Json?> approveDiscount(BuildContext context) {

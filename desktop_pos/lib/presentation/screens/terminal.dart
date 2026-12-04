@@ -36,6 +36,9 @@ class _TerminalState extends ConsumerState<Terminal> {
   @override
   void initState() {
     super.initState();
+    _receiptField = TextEditingController(
+      text: cart.receiptDiscount == 0 ? '' : decimal(cart.receiptDiscount),
+    );
     HardwareKeyboard.instance.addHandler(_keys);
     focusScanner();
   }
@@ -680,7 +683,5 @@ class _TerminalState extends ConsumerState<Terminal> {
     ],
   );
 
-  late final TextEditingController _receiptField = TextEditingController(
-    text: cart.receiptDiscount == 0 ? '' : decimal(cart.receiptDiscount),
-  );
+  late final TextEditingController _receiptField;
 }
