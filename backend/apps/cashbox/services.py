@@ -45,9 +45,17 @@ def open_shift(cash_register: CashRegister, user, opening_cash=ZERO) -> Shift:
     return shift
 
 
+def _require_synced_offline_shift(shift):
+    from apps.sales.models import OfflineLease
+
+    if OfflineLease.objects.filter(shift=shift, active=True).exists():
+        raise BusinessError("Oflayn sotuvlarni yuboring va oflayn rejimni yakunlang.")
+
+
 @transaction.atomic
 def change_cashier(shift: Shift, new_cashier, handover_cash=None) -> ShiftCashier:
     shift = lock_open_shift(shift.pk)
+    _require_synced_offline_shift(shift)
     now = timezone.now()
     active = shift.cashiers.filter(ended_at__isnull=True).first()
     if active:
@@ -161,6 +169,7 @@ def shift_report(shift: Shift) -> dict:
 @transaction.atomic
 def close_shift(shift: Shift, user, actual_amounts: dict[int | str, Decimal], note="") -> Shift:
     shift = lock_open_shift(shift.pk)
+    _require_synced_offline_shift(shift)
     expected = expected_by_method(shift)
     actual_by_method = {str(method_id): r2(value) for method_id, value in actual_amounts.items()}
     if actual_by_method.keys() != {str(method_id) for method_id in expected}:

@@ -116,7 +116,7 @@ class Checkout extends ChangeNotifier {
     if (!quoting) return;
     _timer = Timer(const Duration(milliseconds: 250), () async {
       try {
-        final result = await api.quoteSale(payload);
+        final result = await api.quoteSale({...payload, 'shift_id': shiftId});
         if (_disposed || revision != _revision) return;
         quote = result;
         error = null;

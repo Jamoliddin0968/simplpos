@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'store_management.dart';
@@ -5,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:simplpos_cashier/core/deployment.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
+import 'package:simplpos_cashier/features/offline/offline_screen.dart';
+import 'package:simplpos_cashier/features/offline/offline_store.dart';
 import 'package:simplpos_cashier/data/windows_update.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
 import 'package:simplpos_cashier/application/providers.dart';
@@ -35,10 +39,12 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
   Cashier get s => ref.read(cashierProvider);
 
   WindowsUpdate? update;
+  Future<Json?>? localOffline;
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isAndroid) localOffline = OfflineStore.device.state();
     if (WindowsUpdate.enabled && !localServiceBuild) checkUpdate();
   }
 
@@ -150,50 +156,94 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
         ),
       );
 
+  Widget signInScreen() {
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xffe8f0fe), Color(0xfff3f5f8)],
+          ),
+        ),
+        child: card(android ? 'SimplPOS' : 'POS Admin', [
+          input(
+            label: 'Login',
+            autofocus: !android,
+            icon: Icons.person_outline,
+            enabled: !busy,
+            change: (v) => login = v,
+          ),
+          const SizedBox(height: 12),
+          input(
+            label: 'Parol',
+            secret: true,
+            icon: Icons.lock_outline,
+            enabled: !busy,
+            change: (v) => password = v,
+            submit: (_) => loginNow(),
+          ),
+          const SizedBox(height: 16),
+          action('Kirish', busy ? null : loginNow, primary: true, height: 40),
+          if (update case final available?) updateButton(available),
+          if (!localServiceBuild) ...[
+            const SizedBox(height: 10),
+            TextButton(
+              onPressed: busy ? null : config,
+              child: const Text('Server sozlamalari'),
+            ),
+          ],
+        ], width: 360),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(cashierProvider);
-    if (s.user == null) {
-      return Scaffold(
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xffe8f0fe), Color(0xfff3f5f8)],
-            ),
-          ),
-          child: card(android ? 'SimplPOS' : 'POS Admin', [
-            input(
-              label: 'Login',
-              autofocus: !android,
-              icon: Icons.person_outline,
-              enabled: !busy,
-              change: (v) => login = v,
-            ),
-            const SizedBox(height: 12),
-            input(
-              label: 'Parol',
-              secret: true,
-              icon: Icons.lock_outline,
-              enabled: !busy,
-              change: (v) => password = v,
-              submit: (_) => loginNow(),
-            ),
-            const SizedBox(height: 16),
-            action('Kirish', busy ? null : loginNow, primary: true, height: 40),
-            if (update case final available?) updateButton(available),
-            if (!localServiceBuild) ...[
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: busy ? null : config,
-                child: const Text('Server sozlamalari'),
-              ),
-            ],
-          ], width: 360),
-        ),
+    if (s.user == null && localOffline != null) {
+      return FutureBuilder<Json?>(
+        future: localOffline,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasError || snapshot.data != null) {
+            return Scaffold(
+              body: card('Oflayn kassa', [
+                if (snapshot.hasError) Text('${snapshot.error}'),
+                FilledButton(
+                  onPressed: () async {
+                    if (!snapshot.hasError) {
+                      await Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const OfflineScreen(),
+                        ),
+                      );
+                    }
+                    if (mounted) {
+                      setState(
+                        () => localOffline = OfflineStore.device.state(),
+                      );
+                    }
+                  },
+                  child: Text(
+                    snapshot.hasError
+                        ? 'Qayta urinish'
+                        : 'Oflayn smenani davom ettirish',
+                  ),
+                ),
+              ]),
+            );
+          }
+          return signInScreen();
+        },
       );
     }
+    if (s.user == null) return signInScreen();
+
     if (s.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

@@ -11,6 +11,8 @@ class Sale(TimeStampedModel):
         RETURNED = "returned", "To'liq qaytarilgan"
         CANCELLED = "cancelled", "Bekor qilingan"
 
+    offline_lease = models.ForeignKey("OfflineLease", on_delete=models.PROTECT, null=True, blank=True)
+    offline_occurred_at = models.DateTimeField(null=True, blank=True)
     number = models.CharField(max_length=30, unique=True)
     shift = models.ForeignKey("cashbox.Shift", on_delete=models.PROTECT, related_name="sales")
     cashier = user_fk(related_name="sales")
@@ -36,6 +38,10 @@ class Sale(TimeStampedModel):
     note = models.TextField(blank=True)
     idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
     request_fingerprint = models.CharField(max_length=64, blank=True, editable=False)
+
+    @property
+    def occurred_at(self):
+        return self.offline_occurred_at or self.created_at
 
     class Meta:
         ordering = ["-id"]
@@ -175,3 +181,33 @@ class FiscalReceipt(TimeStampedModel):
 
     class Meta:
         ordering = ["-id"]
+
+
+class OfflineLease(models.Model):
+    id = models.UUIDField(primary_key=True, editable=False)
+    device = models.UUIDField()
+    shift = models.ForeignKey("cashbox.Shift", on_delete=models.PROTECT)
+    cashier = user_fk()
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    active = models.BooleanField(default=True)
+    accepted = models.PositiveIntegerField(default=0)
+    catalog = models.JSONField()
+    methods = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["active"], condition=Q(active=True), name="one_active_offline_lease"),
+        ]
+
+
+class OfflineStock(models.Model):
+    lease = models.ForeignKey(OfflineLease, on_delete=models.CASCADE)
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT)
+    remaining = qty()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["lease", "product"], name="unique_offline_stock"),
+            models.CheckConstraint(condition=Q(remaining__gte=0), name="offline_stock_nonnegative"),
+        ]

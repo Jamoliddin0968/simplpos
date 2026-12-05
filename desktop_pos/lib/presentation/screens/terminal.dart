@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
 import 'package:simplpos_cashier/application/checkout.dart';
 import 'package:simplpos_cashier/domain/cart_line.dart';
+import 'package:simplpos_cashier/features/offline/offline_screen.dart';
 import 'package:simplpos_cashier/application/providers.dart';
 import 'package:simplpos_cashier/presentation/shared/widgets.dart';
 import 'package:simplpos_cashier/presentation/dialogs/forms.dart';
@@ -231,6 +233,30 @@ class _TerminalState extends ConsumerState<Terminal> {
     );
   }
 
+  Future<void> startOffline() => wrap(() async {
+    if (cart.lines.isNotEmpty || cart.pendingPayment.isNotEmpty) {
+      toast(context, 'Avval joriy savatni yakunlang.');
+      return;
+    }
+    if (!await confirm(
+          context,
+          'Tovar qoldig‘i ushbu oflayn smena uchun band qilinadi.',
+          'Oflayn rejimni boshlash',
+        ) ||
+        !mounted) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => OfflineScreen(
+          session: s.api,
+          cashier: s.user!['id'] as int,
+          shift: s.shiftId,
+        ),
+      ),
+    );
+  });
+
   Widget _mobile() {
     final pending = cart.pendingPayment.isNotEmpty;
     final editingDisabled = busy || pending;
@@ -238,6 +264,12 @@ class _TerminalState extends ConsumerState<Terminal> {
       appBar: AppBar(
         title: Text('Kassa · ${s.register?['name'] ?? ''}'),
         actions: [
+          if (Platform.isAndroid)
+            IconButton(
+              onPressed: busy || pending ? null : startOffline,
+              tooltip: 'Oflayn kassa',
+              icon: const Icon(Icons.cloud_off_outlined),
+            ),
           if (widget.onManagement case final open?)
             IconButton(
               onPressed: busy ? null : open,

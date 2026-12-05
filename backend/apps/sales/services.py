@@ -32,6 +32,8 @@ class Line:
     quantity: Decimal
     manual_discount: Decimal = ZERO
     marking_codes: list[str] = field(default_factory=list)
+    offline_ratio: Decimal | None = None
+    offline_vat: Decimal | None = None
     # hisoblanadi
     unit_price: Decimal = ZERO
     promotion: object = None
@@ -47,11 +49,11 @@ class Line:
 
     @property
     def ratio(self):
-        return self.package.ratio
+        return self.offline_ratio if self.offline_ratio is not None else self.package.ratio
 
     @property
     def base_quantity(self):
-        return r3(self.quantity * self.package.ratio)
+        return r3(self.quantity * self.ratio)
 
     @property
     def gross(self):
@@ -127,6 +129,25 @@ def calculate(*, user, items, customer_id=None, receipt_discount=ZERO, approver=
         raise BusinessError("Mijoz topilmadi.")
     price_type = (customer.price_type if customer and customer.price_type_id else None) or PriceType.default()
     lines = _parse_lines(items)
+    from .models import OfflineStock
+
+    reserved = {
+        row.product_id: row.remaining
+        for row in OfflineStock.objects.filter(
+            lease__active=True, product_id__in={line.product.id for line in lines},
+        )
+    }
+    if reserved:
+        from apps.inventory.services import current_stock
+
+        balances = {}
+        for line in lines:
+            if line.product.id in reserved:
+                if line.product.id not in balances:
+                    balances[line.product.id] = current_stock(line.product) - reserved[line.product.id]
+                balances[line.product.id] -= line.base_quantity
+                if balances[line.product.id] < 0:
+                    raise BusinessError(f"'{line.product.name}' qoldig‘i oflayn kassa uchun band.")
     for line in lines:
         line.unit_price = resolve_price(line.package, price_type, line.quantity)
     apply_line_promotions(lines, promos := active_promotions())
@@ -188,13 +209,27 @@ def _require_cashier(shift: Shift, user):
 
 @transaction.atomic
 def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receipt_discount=ZERO,
-                approver=None, debt_due_date=None, note="", idempotency_key=None, request_fingerprint="") -> Sale:
+                approver=None, debt_due_date=None, note="", idempotency_key=None, request_fingerprint="",
+                offline_lease=None, offline_occurred_at=None, offline_catalog=None) -> Sale:
     shift = Shift.objects.select_for_update().get(pk=shift.pk)
     _require_cashier(shift, user)
-    q = calculate(user=user, items=items, customer_id=customer_id, receipt_discount=receipt_discount, approver=approver)
+    if offline_lease is None:
+        from .models import OfflineLease
+
+        if OfflineLease.objects.filter(shift=shift, active=True).exists():
+            raise BusinessError("Bu smena oflayn kassaga biriktirilgan.")
+        q = calculate(user=user, items=items, customer_id=customer_id, receipt_discount=receipt_discount, approver=approver)
+    else:
+        from .offline import offline_quote
+
+        q = offline_quote(offline_lease, items, offline_catalog)
 
     # To'lovlar
-    methods = {m.id: m for m in PaymentMethod.objects.filter(is_active=True)}
+    methods = {m.id: m for m in (
+        PaymentMethod.objects.filter(is_active=True) if offline_lease is None else
+        PaymentMethod.objects.filter(pk__in=[method["id"] for method in offline_lease.methods])
+    )}
+    offline_methods = {method["id"]: method for method in offline_lease.methods} if offline_lease else {}
     pay_rows, paid = [], ZERO
     for p in payments or []:
         method = methods.get(int(p["payment_method_id"]))
@@ -207,11 +242,12 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
             continue
         received = r2(p["received_amount"]) if p.get("received_amount") not in (None, "") else None
         change = ZERO
-        if method.type == PaymentMethod.Type.CASH and received is not None:
+        method_type = offline_methods.get(method.pk, {}).get("type", method.type)
+        if method_type == PaymentMethod.Type.CASH and received is not None:
             if received < amount:
                 raise BusinessError("Berilgan naqd summadan kam.")
             change = r2(received - amount)
-        if method.requires_reference and not p.get("transaction_ref"):
+        if offline_methods.get(method.pk, {}).get("requires_reference", method.requires_reference) and not p.get("transaction_ref"):
             raise BusinessError(f"'{method.name}' uchun tranzaksiya raqami kerak.")
         pay_rows.append((method, amount, received, change, p.get("transaction_ref") or ""))
         paid += amount
@@ -222,6 +258,8 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
 
     customer = None
     if debt > 0:
+        if offline_lease is not None:
+            raise BusinessError("Oflayn sotuv to‘liq to‘lanishi kerak.")
         if not q.customer:
             raise BusinessError("Nasiya uchun mijozni tanlang.")
         if not user.has_code("sale.debt"):
@@ -236,8 +274,11 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
         if not debt_due_date and customer.default_debt_days:
             debt_due_date = timezone.localdate() + timedelta(days=customer.default_debt_days)
 
+    products = lock_products([line.product.id for line in q.lines])
     sale = Sale.objects.create(
         number=DocumentSequence.next("sale"),
+        offline_lease=offline_lease,
+        offline_occurred_at=offline_occurred_at,
         shift=shift,
         cashier=user,
         customer=q.customer,
@@ -257,10 +298,9 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
         request_fingerprint=request_fingerprint,
     )
 
-    products = lock_products([l.product.id for l in q.lines])
     for line in q.lines:
         product = products[line.product.id]
-        if product.requires_marking:
+        if offline_lease is None and product.requires_marking:
             need = int(line.quantity)
             if len(line.marking_codes) != need:
                 raise BusinessError(f"'{product.name}' uchun {need} ta markirovka kodi skanerlanishi kerak.")
@@ -279,7 +319,7 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
             net_total=line.net_total,
             ikpu_code=product.ikpu_code,
             ikpu_package_code=line.package.ikpu_package_code,
-            vat_percent=product.vat_percent,
+            vat_percent=line.offline_vat if line.offline_vat is not None else product.vat_percent,
             vat_amount=line.vat_amount,
         )
         taken = deduct_fefo(product, line.base_quantity, mtype=StockMovement.Type.SALE, user=user, doc=DocRef("sale", sale.id, item.id))

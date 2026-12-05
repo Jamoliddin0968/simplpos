@@ -31,7 +31,7 @@ function load(key?: string): Saved | null {
  * `storageKey` berilsa, savat brauzerda saqlanadi — sahifa yangilansa ham yo'qolmaydi
  * (tasdiqlovchi PIN saqlanmaydi).
  */
-export function useCart(storageKey?: string) {
+export function useCart(storageKey?: string, shiftId?: number) {
   const [saved] = useState(() => load(storageKey))
   const [lines, setLines] = useState<CartLine[]>(saved?.lines ?? [])
   const [customer, setCustomer] = useState<PosCustomer | null>(saved?.customer ?? null)
@@ -70,6 +70,7 @@ export function useCart(storageKey?: string) {
     const t = setTimeout(async () => {
       try {
         const { data } = await api.post<Quote>('sales/quote/', {
+          shift_id: shiftId,
           items: payloadItems(),
           customer_id: customer?.id ?? null,
           receipt_discount: String(receiptDiscount || 0),
@@ -94,7 +95,7 @@ export function useCart(storageKey?: string) {
       clearTimeout(t)
       cancelled = true
     }
-  }, [lines, customer, receiptDiscount, approver, payloadItems])
+  }, [lines, customer, receiptDiscount, approver, payloadItems, shiftId])
 
   const addScan = useCallback((s: ScanResult, weighted: boolean) => {
     const qty = num(s.quantity) || 1

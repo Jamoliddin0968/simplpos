@@ -118,6 +118,17 @@ class PaymentMethodViewSet(viewsets.ModelViewSet):
     required_perms = {"write": "cashbox.manage"}
 
 
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        from apps.sales.models import OfflineLease
+
+        method = PaymentMethod.objects.select_for_update().get(pk=instance.pk)
+        lease = OfflineLease.objects.filter(active=True).first()
+        if lease and any(item["id"] == method.pk for item in lease.methods):
+            raise BusinessError("To‘lov usuli faol oflayn smenada ishlatilmoqda.")
+        method.delete()
+
+
 class ShiftViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Shift.objects.select_related("cash_register", "opened_by", "closed_by")
     serializer_class = ShiftSerializer
