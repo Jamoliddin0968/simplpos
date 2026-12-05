@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
@@ -33,6 +34,12 @@ class _PaymentState extends State<_Payment> {
   final refs = <int, TextEditingController>{};
   DateTime? due;
   bool busy = false;
+  bool terminalConfirmed = false;
+  bool get retrying => android && cart.pendingPayment.isNotEmpty;
+  bool get android => defaultTargetPlatform == TargetPlatform.android;
+  int get terminalTotal => others
+      .where((method) => method['type'] == 'card')
+      .fold(0, (sum, method) => sum + minor(amounts[method['id']]!.text));
   String? error;
   Checkout get cart => widget.cart;
   int get otherTotal => amounts.values.fold(0, (sum, c) => sum + minor(c.text));
@@ -77,6 +84,21 @@ class _PaymentState extends State<_Payment> {
     }
     final days = number(cart.customer?['default_debt_days']).toInt();
     if (days > 0) due = DateTime.now().add(Duration(days: days));
+    if (retrying) {
+      final saved = cart.pendingPayment;
+      given.text = '0';
+      for (final payment in rows(saved['payments'])) {
+        final id = payment['payment_method_id'];
+        if (cash?['id'] == id) {
+          given.text = '${payment['received_amount'] ?? payment['amount']}';
+        } else {
+          amounts[id]?.text = '${payment['amount']}';
+          refs[id]?.text = '${payment['transaction_ref'] ?? ''}';
+        }
+      }
+      due = DateTime.tryParse('${saved['due'] ?? ''}');
+      terminalConfirmed = true;
+    }
   }
 
   @override
@@ -89,6 +111,7 @@ class _PaymentState extends State<_Payment> {
   }
 
   void setOnly(int id) => setState(() {
+    terminalConfirmed = false;
     given.text = cash?['id'] == id ? decimal(cart.total) : '0';
     for (final entry in amounts.entries) {
       entry.value.text = entry.key == id ? decimal(cart.total) : '';
@@ -96,7 +119,11 @@ class _PaymentState extends State<_Payment> {
   });
 
   Future<void> submit() async {
-    if (busy || validation != null) return;
+    if (busy ||
+        validation != null ||
+        android && terminalTotal > 0 && !terminalConfirmed) {
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -142,42 +169,56 @@ class _PaymentState extends State<_Payment> {
     }) => input(
       controller: controller,
       hint: '0',
-      autofocus: autofocus,
-      enabled: !busy,
-      change: (_) => setState(() {}),
+      autofocus: autofocus && !android,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      enabled: !busy && !retrying,
+      change: (_) => setState(() => terminalConfirmed = false),
       submit: (_) => submit(),
     );
     return PopScope(
       canPop: !busy,
-      child: AlertDialog(
+      child: WorkDialog(
         title: const Text("To'lov"),
         content: modalBody(
           Column(
             children: [
-              Row(
-                children: [
-                  for (final metric in [
-                    ("To'lanadi", cart.total),
-                    ('Qaytim', change),
-                    ('Nasiya', debt),
-                  ])
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(metric.$1),
-                          Text(
-                            money(decimal(metric.$2)),
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
+              if (android) ...[
+                info(
+                  "To'lanadi",
+                  '${money(decimal(cart.total))} so‘m',
+                  strong: true,
+                ),
+                info('Qaytim', '${money(decimal(change))} so‘m'),
+                if (debt > 0) info('Nasiya', '${money(decimal(debt))} so‘m'),
+              ] else
+                Row(
+                  children: [
+                    for (final metric in [
+                      ("To'lanadi", cart.total),
+                      ('Qaytim', change),
+                      ('Nasiya', debt),
+                    ])
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(metric.$1),
+                            Text(
+                              money(decimal(metric.$2)),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+              if (retrying)
+                alert(
+                  'Oldingi sotuv javobi kelmadi. Terminaldan qayta to‘lov olmang. Sotuvni shu ma’lumotlar bilan yuboring.',
+                ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -186,15 +227,32 @@ class _PaymentState extends State<_Payment> {
                   if (cash != null)
                     action(
                       'Hammasi naqd',
-                      busy ? null : () => setOnly(cash!['id'] as int),
+                      busy || retrying
+                          ? null
+                          : () => setOnly(cash!['id'] as int),
                     ),
                   for (final m in others)
                     action(
                       'Hammasi ${m['name']}',
-                      busy ? null : () => setOnly(m['id'] as int),
+                      busy || retrying ? null : () => setOnly(m['id'] as int),
                     ),
                 ],
               ),
+              if (android && terminalTotal > 0)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: terminalConfirmed,
+                  onChanged: busy || retrying
+                      ? null
+                      : (value) =>
+                            setState(() => terminalConfirmed = value ?? false),
+                  title: Text(
+                    'Terminalda ${money(decimal(terminalTotal))} so‘m to‘landi',
+                  ),
+                  subtitle: const Text(
+                    'Bank terminali tasdiqlagandan keyin belgilang.',
+                  ),
+                ),
               const Divider(height: 24),
               if (cash != null)
                 _line(
@@ -204,30 +262,14 @@ class _PaymentState extends State<_Payment> {
               for (final m in others)
                 _line(
                   '${m['name']}',
-                  Row(
-                    children: [
-                      Expanded(child: amountField(amounts[m['id']]!)),
-                      if (m['requires_reference'] == true) ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: input(
-                            controller: refs[m['id']]!,
-                            hint: 'Tranzaksiya raqami',
-                            enabled: !busy,
-                            change: (_) => setState(() {}),
-                            submit: (_) => submit(),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  _methodFields(m, amountField(amounts[m['id']]!)),
                 ),
               if (debt > 0 && cart.customer != null) ...[
                 _line(
                   'Nasiya muddati',
                   action(
                     due == null ? 'Sanani tanlang' : isoDate(due!),
-                    busy
+                    busy || retrying
                         ? null
                         : () async {
                             final today = DateUtils.dateOnly(DateTime.now());
@@ -256,26 +298,48 @@ class _PaymentState extends State<_Payment> {
           width: 580,
         ),
         actions: [
-          action('Bekor (Esc)', busy ? null : () => Navigator.pop(context)),
+          action(
+            android ? 'Bekor' : 'Bekor (Esc)',
+            busy ? null : () => Navigator.pop(context),
+          ),
           action(
             debt > 0 ? 'Nasiya bilan yakunlash' : 'Yakunlash',
-            busy || validation != null ? null : submit,
+            busy ||
+                    validation != null ||
+                    android && terminalTotal > 0 && !terminalConfirmed
+                ? null
+                : submit,
             primary: true,
-            keyHint: 'Enter',
+            keyHint: android ? null : 'Enter',
           ),
         ],
       ),
     );
   }
 
+  Widget _methodFields(Json method, Widget amount) {
+    if (method['requires_reference'] != true) return amount;
+    final reference = input(
+      controller: refs[method['id']]!,
+      hint: 'Tranzaksiya raqami',
+      enabled: !busy && !retrying,
+      change: (_) => setState(() {}),
+      submit: (_) => submit(),
+    );
+    if (android) {
+      return Column(children: [amount, const SizedBox(height: 8), reference]);
+    }
+    return Row(
+      children: [
+        Expanded(child: amount),
+        const SizedBox(width: 8),
+        Expanded(child: reference),
+      ],
+    );
+  }
+
   Widget _line(String label, Widget control) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
-    child: Row(
-      children: [
-        Expanded(flex: 2, child: Text(label)),
-        const SizedBox(width: 8),
-        Expanded(flex: 4, child: control),
-      ],
-    ),
+    child: labeledControl(label, control),
   );
 }

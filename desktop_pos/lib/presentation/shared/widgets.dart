@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
@@ -18,6 +19,76 @@ Widget panel(Widget child, {EdgeInsets padding = const EdgeInsets.all(16)}) =>
       child: child,
     );
 
+/// Bounded work area for screens that contain a list or a lengthy form.
+class WorkDialog extends StatelessWidget {
+  const WorkDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  final Widget title;
+  final Widget content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return AlertDialog(title: title, content: content, actions: actions);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: title,
+        titleTextStyle: Theme.of(context).textTheme.titleLarge,
+      ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SizedBox.expand(child: content),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                overflowSpacing: 4,
+                children: actions,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Switch to a vertical layout when side-by-side form fields run out of space.
+Widget labeledControl(String label, Widget control) => LayoutBuilder(
+  builder: (context, constraints) {
+    if (constraints.maxWidth < 360) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [Text(label), const SizedBox(height: 4), control],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(flex: 2, child: Text(label)),
+        const SizedBox(width: 8),
+        Expanded(flex: 4, child: control),
+      ],
+    );
+  },
+);
+
 Widget action(
   String label,
   VoidCallback? callback, {
@@ -32,7 +103,7 @@ Widget action(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 7)],
-      Text(label),
+      Flexible(child: Text(label, textAlign: TextAlign.center)),
       if (keyHint != null) ...[
         const SizedBox(width: 7),
         Container(
@@ -91,6 +162,7 @@ Widget input({
   ValueChanged<String>? change,
   ValueChanged<String>? submit,
   int lines = 1,
+  TextInputType? keyboardType,
 }) => TextFormField(
   controller: controller,
   initialValue: initial,
@@ -101,6 +173,7 @@ Widget input({
   onChanged: change,
   onFieldSubmitted: submit,
   maxLines: lines,
+  keyboardType: keyboardType,
   decoration: InputDecoration(
     labelText: label,
     hintText: hint,
@@ -235,7 +308,7 @@ Widget select(
     for (final item in options)
       DropdownMenuItem<Object>(
         value: item['id'],
-        child: Text('${item['name']}'),
+        child: Text('${item['name']}', overflow: TextOverflow.ellipsis),
       ),
   ],
   onChanged: changed,

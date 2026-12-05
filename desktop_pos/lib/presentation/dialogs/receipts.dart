@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
@@ -6,7 +7,11 @@ import 'package:simplpos_cashier/domain/slip.dart';
 import 'package:simplpos_cashier/data/slip_printer.dart';
 
 Future<void> showReceipt(BuildContext context, Json store, Json sale) {
-  final entries = receiptRows(store, sale);
+  final android = defaultTargetPlatform == TargetPlatform.android;
+  final entries = [
+    if (android) entry('SimplPOS savdo kvitansiyasi · hisob uchun', null, true),
+    ...receiptRows(store, sale),
+  ];
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
@@ -44,7 +49,10 @@ Future<void> showReceipt(BuildContext context, Json store, Json sale) {
         width: 400,
       ),
       actions: [
-        action('Yangi chek (Esc)', () => Navigator.pop(context)),
+        action(
+          android ? 'Yopish' : 'Yangi chek (Esc)',
+          () => Navigator.pop(context),
+        ),
         action(
           'Chop etish',
           () => _print(context, 'Chek ${sale['number']}', entries),

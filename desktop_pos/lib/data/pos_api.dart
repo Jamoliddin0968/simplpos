@@ -162,7 +162,7 @@ class PosApi {
   Future<Object?> request(
     String method,
     String path, {
-    Json? body,
+    Object? body,
     Map<String, Object?> query = const {},
   }) async {
     final token = _access;
@@ -196,7 +196,7 @@ class PosApi {
   Future<Object?> _send(
     String method,
     String path, {
-    Json? body,
+    Object? body,
     Map<String, Object?> query = const {},
     bool signedIn = true,
   }) async {

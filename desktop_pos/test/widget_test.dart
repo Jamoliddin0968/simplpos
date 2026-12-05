@@ -562,6 +562,7 @@ void main() {
         expect(find.text('Kirish'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
     );
   }
 }

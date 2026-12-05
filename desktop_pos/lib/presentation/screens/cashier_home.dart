@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'store_management.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:simplpos_cashier/core/deployment.dart';
 
@@ -19,6 +21,16 @@ class CashierHome extends ConsumerStatefulWidget {
 
 class _CashierHomeState extends ConsumerState<CashierHome> {
   bool busy = false;
+  bool showManagement = true;
+  bool get android => defaultTargetPlatform == TargetPlatform.android;
+
+  void openManagement() => setState(() => showManagement = true);
+
+  void signOut() {
+    showManagement = true;
+    s.signOut();
+  }
+
   String login = '', password = '', opening = '';
   Cashier get s => ref.read(cashierProvider);
 
@@ -85,7 +97,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
     if (login.trim().isEmpty || password.isEmpty) {
       throw const PosError('Login va parolni kiriting.');
     }
-    await s.signIn(login.trim(), password);
+    await s.signIn(login.trim(), password, allowManagement: android);
     password = '';
   });
 
@@ -110,26 +122,28 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
   }
 
   Widget card(String title, List<Widget> contents, {double width = 430}) =>
-      Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            width: width,
-            child: panel(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+      SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: width,
+              child: panel(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const Divider(height: 24),
-                  ...contents,
-                ],
+                    const Divider(height: 24),
+                    ...contents,
+                  ],
+                ),
               ),
             ),
           ),
@@ -149,10 +163,10 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
               colors: [Color(0xffe8f0fe), Color(0xfff3f5f8)],
             ),
           ),
-          child: card('POS Admin', [
+          child: card(android ? 'SimplPOS' : 'POS Admin', [
             input(
               label: 'Login',
-              autofocus: true,
+              autofocus: !android,
               icon: Icons.person_outline,
               enabled: !busy,
               change: (v) => login = v,
@@ -183,17 +197,37 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
     if (s.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (android && s.canManageStore && (showManagement || !s.canUseRegister)) {
+      return StoreManagement(
+        key: ObjectKey(s.api),
+        session: s,
+        onCashier: s.canUseRegister
+            ? () => setState(() => showManagement = false)
+            : null,
+        onSignOut: signOut,
+      );
+    }
     if (s.register != null && s.active) {
       final scope = (
         api: s.api,
         shiftId: s.shiftId,
         userId: s.user!['id'] as int,
       );
-      return Terminal(key: ValueKey(scope), scope: scope);
+      return Terminal(
+        key: ValueKey(scope),
+        scope: scope,
+        onManagement: android && s.canManageStore ? openManagement : null,
+        onSignOut: signOut,
+      );
     }
     if (s.register == null) {
       return Scaffold(
         body: card('Kassani tanlang', [
+          if (android && s.canManageStore)
+            TextButton(
+              onPressed: openManagement,
+              child: const Text('Boshqaruv'),
+            ),
           if (s.registers.isEmpty)
             const Text('Faol kassa yo‘q. Admin panelda kassa qo‘shing.'),
           for (final register in s.registers)
@@ -206,7 +240,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
               ),
             ),
           TextButton(
-            onPressed: busy ? null : s.signOut,
+            onPressed: busy ? null : signOut,
             child: const Text('Chiqish'),
           ),
         ]),
@@ -217,6 +251,8 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
         '${s.register!['name']} — ${existing == null ? 'smena yopiq' : 'smena #${s.shiftId}'}';
     return Scaffold(
       body: card(title, [
+        if (android && s.canManageStore)
+          TextButton(onPressed: openManagement, child: const Text('Boshqaruv')),
         if (existing == null && update != null) updateButton(update!),
         if (existing != null) ...[
           alert(
@@ -234,7 +270,8 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
         input(
           initial: existing == null ? '0' : '',
           hint: '0',
-          autofocus: true,
+          autofocus: !android,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: !busy,
           change: (v) => opening = v,
         ),
@@ -262,8 +299,9 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
           height: 40,
         ),
         const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
           children: [
             TextButton(
               onPressed: busy
@@ -275,7 +313,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
               child: const Text('Boshqa kassa'),
             ),
             TextButton(
-              onPressed: busy ? null : s.signOut,
+              onPressed: busy ? null : signOut,
               child: const Text('Chiqish'),
             ),
           ],

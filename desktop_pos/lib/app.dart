@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:simplpos_cashier/core/deployment.dart';
 
@@ -24,6 +25,9 @@ class SimplPosApp extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       textTheme: const TextTheme(bodyMedium: TextStyle(fontSize: 14)),
       dialogTheme: DialogThemeData(
+        insetPadding: defaultTargetPlatform == TargetPlatform.android
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+            : null,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
