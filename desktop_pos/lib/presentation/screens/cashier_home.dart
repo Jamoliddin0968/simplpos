@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:simplpos_cashier/core/deployment.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
+import 'package:simplpos_cashier/data/windows_update.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
 import 'package:simplpos_cashier/application/providers.dart';
 import 'package:simplpos_cashier/presentation/shared/widgets.dart';
@@ -20,6 +21,53 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
   bool busy = false;
   String login = '', password = '', opening = '';
   Cashier get s => ref.read(cashierProvider);
+
+  WindowsUpdate? update;
+
+  @override
+  void initState() {
+    super.initState();
+    if (WindowsUpdate.enabled && !localServiceBuild) checkUpdate();
+  }
+
+  Future<void> checkUpdate() async {
+    try {
+      final available = await WindowsUpdate.check();
+      if (mounted) setState(() => update = available);
+    } on Exception {
+      // An unavailable release server must not prevent signing in.
+    }
+  }
+
+  Future<void> installUpdate(WindowsUpdate available) => perform(() async {
+    if (s.user != null && (s.register == null || s.shift != null)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('SimplPOS ${available.version}'),
+        content: const Text(
+          'Yangilanish yuklanadi va o‘rnatish dasturi ochiladi. '
+          'Hozirgi kassa oynasi yopiladi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Bekor qilish'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('O‘rnatish'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await available.install();
+  });
+
+  Widget updateButton(WindowsUpdate available) => TextButton(
+    onPressed: busy ? null : () => installUpdate(available),
+    child: Text('Yangilash · ${available.version}'),
+  );
 
   Future<void> perform(Future<void> Function() fn) async {
     if (busy) return;
@@ -120,6 +168,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
             ),
             const SizedBox(height: 16),
             action('Kirish', busy ? null : loginNow, primary: true, height: 40),
+            if (update case final available?) updateButton(available),
             if (!localServiceBuild) ...[
               const SizedBox(height: 10),
               TextButton(
@@ -168,6 +217,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
         '${s.register!['name']} — ${existing == null ? 'smena yopiq' : 'smena #${s.shiftId}'}';
     return Scaffold(
       body: card(title, [
+        if (existing == null && update != null) updateButton(update!),
         if (existing != null) ...[
           alert(
             'Hozir smenada: ${map(existing['active_cashier'])['name'] ?? '—'}. '
