@@ -154,7 +154,7 @@ function ItemsTable({ form, readOnly }: { form: FormInstance; readOnly: boolean 
                 title: 'Partiya raqami',
                 render: (_, f) => (
                   <Form.Item name={[f.name, 'batch_number']}>
-                    <Input style={{ width: 120 }} disabled={readOnly} />
+                    <Input style={{ width: 120 }} disabled={readOnly} placeholder="Avtomatik" />
                   </Form.Item>
                 ),
               },

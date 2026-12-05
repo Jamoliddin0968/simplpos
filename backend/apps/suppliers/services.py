@@ -57,12 +57,15 @@ def receive_purchase(purchase: Purchase, user) -> Purchase:
             raise BusinessError("Qadoq boshqa tovarga tegishli.")
         product = products[item.product_id]
         base_cost = r2(item.cost_price / item.package.ratio)
-        add_batch(
+        batch = add_batch(
             product, item.base_quantity, base_cost,
             source=Batch.Source.PURCHASE, mtype=StockMovement.Type.PURCHASE, user=user,
             doc=DocRef("purchase", purchase.id, item.id), purchase_item=item,
             batch_number=item.batch_number, expiry_date=item.expiry_date,
         )
+        if item.batch_number != batch.batch_number:  # avtomatik raqam kirim hujjatida ham ko'rinsin
+            item.batch_number = batch.batch_number
+            item.save(update_fields=["batch_number"])
         product.last_cost_price = base_cost
         product.save(update_fields=["last_cost_price", "updated_at"])
         if item.new_retail_price is not None:

@@ -54,6 +54,7 @@ export const MENU: MenuGroup[] = [
     label: 'Ombor',
     icon: <InboxOutlined />,
     children: [
+      { path: '/stock/balances', label: 'Qoldiqlar', perm: 'product.view' },
       { path: '/stock/batches', label: 'Partiyalar', perm: 'report.stock' },
       { path: '/stock/movements', label: 'Ombor harakatlari', perm: 'report.stock' },
       { path: '/stock/inventories', label: 'Inventarizatsiya', perm: 'inventory.manage' },
@@ -138,6 +139,7 @@ export const ROUTES: RouteDef[] = [
   { path: '/catalog/price-types', element: L(() => import('./pages/catalog/PriceTypes')), perm: 'product.view' },
   { path: '/catalog/scale-formats', element: L(() => import('./pages/catalog/ScaleFormats')), perm: 'product.view' },
   // ombor
+  { path: '/stock/balances', element: L(() => import('./pages/stock/Balances')), perm: 'product.view' },
   { path: '/stock/batches', element: L(() => import('./pages/stock/Batches')), perm: 'report.stock' },
   { path: '/stock/movements', element: L(() => import('./pages/stock/Movements')), perm: 'report.stock' },
   { path: '/stock/inventories', element: L(() => import('./pages/stock/Inventories')), perm: 'inventory.manage' },

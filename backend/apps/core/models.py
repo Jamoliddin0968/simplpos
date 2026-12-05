@@ -96,6 +96,7 @@ DEFAULT_PREFIXES = {
     "customer_payment": "MP-",
     "inventory": "INV-",
     "write_off": "WO-",
+    "batch": "P-",
 }
 
 

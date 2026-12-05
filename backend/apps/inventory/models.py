@@ -2,6 +2,7 @@ from django.db import models
 from django.db.models import Q
 
 from apps.core.models import CreatedModel, TimeStampedModel, money, qty, user_fk
+from apps.core.utils import ZERO
 
 
 class Batch(TimeStampedModel):
@@ -19,17 +20,54 @@ class Batch(TimeStampedModel):
     expiry_date = models.DateField(null=True, blank=True)
     cost_price = money()  # asosiy birlik tannarxi
     initial_quantity = qty()
-    remaining_quantity = qty()
     received_at = models.DateTimeField()
 
     class Meta:
         ordering = ["product_id", "expiry_date", "received_at"]
         verbose_name_plural = "batches"
-        constraints = [models.CheckConstraint(condition=Q(remaining_quantity__gte=0), name="batch_remaining_non_negative")]
         indexes = [models.Index(fields=["product", "expiry_date", "received_at"], name="batch_fefo_idx")]
 
     def __str__(self):
         return f"{self.product} #{self.pk} ({self.remaining_quantity})"
+
+    @property
+    def remaining_quantity(self):
+        """Partiya qoldig'i — `BatchStock` modelidan."""
+        stock = getattr(self, "stock", None)
+        return stock.quantity if stock is not None else ZERO
+
+
+class Stock(models.Model):
+    """Umumiy qoldiq: har bir tovar uchun bitta qator (barcha partiyalar yig'indisi).
+
+    Faqat `inventory.services._move()` orqali o'zgaradi — har doim `BatchStock` bilan birga.
+    """
+
+    product = models.OneToOneField("catalog.Product", on_delete=models.CASCADE, related_name="stock")
+    quantity = qty()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(quantity__gte=0), name="stock_quantity_non_negative")]
+
+    def __str__(self):
+        return f"{self.product}: {self.quantity}"
+
+
+class BatchStock(models.Model):
+    """Partiya bo'yicha qoldiq: har bir partiya uchun bitta qator."""
+
+    batch = models.OneToOneField(Batch, on_delete=models.CASCADE, related_name="stock")
+    product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="batch_stocks")
+    quantity = qty()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(quantity__gte=0), name="batch_stock_non_negative")]
+        indexes = [models.Index(fields=["product", "quantity"], name="batch_stock_product_idx")]
+
+    def __str__(self):
+        return f"{self.batch}: {self.quantity}"
 
 
 class StockMovement(CreatedModel):
@@ -43,9 +81,15 @@ class StockMovement(CreatedModel):
         WRITE_OFF = "write_off", "Hisobdan chiqarish"
         OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
 
+    class Status(models.TextChoices):
+        DONE = "done", "Bajarildi"
+        # Hujjat bekor qilingan: qoldiq teskari harakat bilan qaytarilgan (masalan, "Sotuv bekor qilindi")
+        CANCELLED = "cancelled", "Bekor qilingan"
+
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="movements")
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="movements")
     type = models.CharField(max_length=20, choices=Type.choices)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DONE, db_index=True)
     quantity = qty()  # + kirim, − chiqim (asosiy birlikda)
     balance_after = qty()
     cost_price = money()

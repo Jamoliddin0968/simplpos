@@ -74,7 +74,8 @@ export default function SaleDetail() {
   })
   if (isLoading || !s) return <Spin size="large" style={{ display: 'block', marginTop: 80 }} />
   const done = s.status === 'completed'
-  const canReturnAny = done && s.items.some((i) => num(i.quantity) > num(i.returned_quantity))
+  const returnable = done || s.status === 'partially_returned'
+  const canReturnAny = returnable && s.items.some((i) => num(i.quantity) > num(i.returned_quantity))
 
   return (
     <Page
@@ -83,7 +84,7 @@ export default function SaleDetail() {
       card={false}
       extra={
         <>
-          {done && (
+          {returnable && (
             <Can perm="sale.return">
               <Button icon={<RollbackOutlined />} disabled={!canReturnAny} onClick={() => setModal('return')}>
                 Qaytarish

@@ -198,3 +198,55 @@ def test_write_off_and_inventory(shop, admin):
     cola.refresh_from_db()
     assert cola.stock_quantity == D("20")
     assert inv.shortage_amount == D("36000")
+
+
+def test_batch_number_generated_automatically(shop, admin):
+    """Partiya raqami kiritilmasa — avtomatik P-000001...; qo'lda kiritilgani saqlanadi."""
+    milk = shop["milk"]
+    numbers = list(milk.batches.order_by("id").values_list("batch_number", flat=True))
+    assert all(n.startswith("P-") for n in numbers)
+    assert len(set(numbers)) == len(numbers)
+    item = milk.batches.order_by("id").first().purchase_item
+    assert item.batch_number == numbers[0]  # kirim hujjatida ham ko'rinadi
+
+    from apps.suppliers.models import Purchase, PurchaseItem, Supplier
+    from apps.suppliers.services import receive_purchase
+
+    pur = Purchase.objects.create(number="T-manual", supplier=Supplier.objects.first(), created_by=admin)
+    PurchaseItem.objects.create(
+        purchase=pur, product=milk, package=milk.base_package, quantity=1, base_quantity=1, cost_price=7000,
+        total=7000, batch_number="LOT-42", expiry_date=date.today() + timedelta(days=10),
+    )
+    receive_purchase(pur, admin)
+    assert milk.batches.filter(batch_number="LOT-42").exists()
+
+
+def test_sale_status_after_returns(shop, cashier, cash):
+    cola = shop["cola"]
+    sale = sell(shop, cashier, cola, 3, [{"payment_method_id": cash.id, "amount": 36000}])
+    assert sale.status == "completed"
+    item = sale.items.get()
+    create_return(sale, user=cashier, shift=shop["shift"], items=[{"sale_item_id": item.id, "quantity": 1}],
+                  refund_method_id=cash.id, reason="x")
+    sale.refresh_from_db()
+    assert sale.status == "partially_returned"
+    create_return(sale, user=cashier, shift=shop["shift"], items=[{"sale_item_id": item.id, "quantity": 2}],
+                  refund_method_id=cash.id, reason="x")
+    sale.refresh_from_db()
+    assert sale.status == "returned"
+    with pytest.raises(APIException):
+        create_return(sale, user=cashier, shift=shop["shift"], items=[{"sale_item_id": item.id, "quantity": 1}],
+                      refund_method_id=cash.id, reason="x")
+    # Qaytarilgan chek ham smena savdosida turadi (qaytarish alohida ayriladi)
+    assert expected_by_method(shop["shift"])[cash.id] == D("100000") + D("36000") - D("36000")
+
+
+def test_cancel_sale_marks_stock_movements_cancelled(shop, cashier):
+    from apps.inventory.models import StockMovement
+
+    cola = shop["cola"]
+    sale = sell(shop, cashier, cola, 2, [], customer_id=shop["customer"].id)
+    cancel_sale(sale, user=cashier, reason="xato")
+    moves = StockMovement.objects.filter(document_type="sale", document_id=sale.id)
+    assert moves.get(type="sale").status == "cancelled"
+    assert moves.get(type="sale_cancel").status == "done"

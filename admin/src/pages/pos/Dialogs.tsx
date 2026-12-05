@@ -409,7 +409,8 @@ export function ReturnDialog({ open, shiftId, onClose }: { open: boolean; shiftI
           </Space.Compact>
           {sale && (
             <>
-              {sale.status !== 'completed' && <Alert type="error" showIcon message="Bu chek bekor qilingan" style={{ marginBottom: 12 }} />}
+              {sale.status === 'cancelled' && <Alert type="error" showIcon message="Bu chek bekor qilingan" style={{ marginBottom: 12 }} />}
+              {sale.status === 'returned' && <Alert type="warning" showIcon message="Bu chek to'liq qaytarilgan" style={{ marginBottom: 12 }} />}
               <Typography.Paragraph>
                 <b>{sale.number}</b> · {sale.cashier_name} · <Money value={sale.total_amount} />
                 {sale.customer_name && <> · {sale.customer_name}</>}

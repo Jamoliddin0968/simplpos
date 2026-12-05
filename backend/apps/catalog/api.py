@@ -73,6 +73,8 @@ class ProductListSerializer(serializers.ModelSerializer):
     retail_price = serializers.SerializerMethodField()
     barcode = serializers.SerializerMethodField()
     is_low = serializers.SerializerMethodField()
+    # Umumiy qoldiq — inventory.Stock modelidan (Product.stock_quantity xususiyati)
+    stock_quantity = serializers.DecimalField(max_digits=12, decimal_places=3, read_only=True)
 
     class Meta:
         model = Product
@@ -113,7 +115,7 @@ class ProductSerializer(ProductListSerializer):
 
     class Meta(ProductListSerializer.Meta):
         fields = ProductListSerializer.Meta.fields + ["ikpu_code", "description", "packages", "created_at", "updated_at"]
-        read_only_fields = ["stock_quantity", "last_cost_price", "created_at", "updated_at"]
+        read_only_fields = ["last_cost_price", "created_at", "updated_at"]
 
     def validate_packages(self, packages):
         if sum(1 for p in packages if p.get("is_base")) != 1:
@@ -264,10 +266,10 @@ class ProductFilter(df.FilterSet):
     def filter_low(self, qs, name, value):
         from django.db.models import F
 
-        return qs.filter(min_stock__gt=0, stock_quantity__lt=F("min_stock")) if value else qs
+        return qs.filter(min_stock__gt=0, stock__quantity__lt=F("min_stock")) if value else qs
 
     def filter_in_stock(self, qs, name, value):
-        return qs.filter(stock_quantity__gt=0) if value else qs.filter(stock_quantity__lte=0)
+        return qs.filter(stock__quantity__gt=0) if value else qs.exclude(stock__quantity__gt=0)
 
 
 class ProductViewSet(viewsets.ModelViewSet):
@@ -275,11 +277,12 @@ class ProductViewSet(viewsets.ModelViewSet):
     filterset_class = ProductFilter
     search_fields = ["name", "sku", "plu_code", "packages__barcodes__barcode"]
     ordering_fields = ["name", "stock_quantity", "created_at"]
+    ordering_aliases = {"stock_quantity": "stock__quantity"}
 
     def get_queryset(self):
         prices = Prefetch("prices", queryset=ProductPrice.objects.select_related("price_type"))
         packages = Prefetch("packages", queryset=ProductPackage.objects.prefetch_related("barcodes", prices))
-        return Product.objects.select_related("category", "unit").prefetch_related(packages).distinct()
+        return Product.objects.select_related("category", "unit", "stock").prefetch_related(packages).distinct()
 
     def get_serializer_class(self):
         return ProductListSerializer if self.action == "list" else ProductSerializer

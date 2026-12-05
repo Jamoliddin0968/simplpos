@@ -121,6 +121,8 @@ export interface StockMovement {
   batch: ID | null
   type: string
   type_display: string
+  status: 'done' | 'cancelled'
+  status_display: string
   quantity: Dec
   balance_after: Dec
   cost_price: Dec
@@ -324,7 +326,7 @@ export interface SaleListItem {
   cashier_name: string
   customer: ID | null
   customer_name: string | null
-  status: 'completed' | 'cancelled'
+  status: 'completed' | 'partially_returned' | 'returned' | 'cancelled'
   subtotal: Dec
   items_discount: Dec
   receipt_discount: Dec

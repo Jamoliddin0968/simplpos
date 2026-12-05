@@ -2,7 +2,7 @@ import { Select, Table, Tag } from 'antd'
 import dayjs from 'dayjs'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Customer, SaleListItem } from '../../api/types'
-import { Money, StatusTag } from '../../components/display'
+import { Money, SALE_STATUS, StatusTag, toOptions } from '../../components/display'
 import { BoolSelect, DateRangeFilter, RefSelect, RemoteSelect, SearchBox } from '../../components/inputs'
 import { Page, Toolbar } from '../../components/Page'
 import { useTable } from '../../hooks/useTable'
@@ -22,11 +22,8 @@ export function SalesTable({ fixedFilters }: { fixedFilters?: Record<string, unk
         <Select
           allowClear
           placeholder="Holati"
-          style={{ width: 160 }}
-          options={[
-            { value: 'completed', label: 'Yakunlangan' },
-            { value: 'cancelled', label: 'Bekor qilingan' },
-          ]}
+          style={{ width: 190 }}
+          options={toOptions(SALE_STATUS)}
           onChange={(v) => t.setFilter('status', v)}
         />
         <RefSelect<{ id: number; full_name: string }>

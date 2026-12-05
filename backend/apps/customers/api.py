@@ -13,6 +13,7 @@ from apps.core.utils import audit
 
 from . import services
 from .models import Customer, CustomerPayment, CustomerTransaction, NotificationLog
+from apps.sales.models import SALE_ACTIVE_STATUSES
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -103,7 +104,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         today = timezone.localdate()
-        open_debt = Q(sales__status="completed", sales__debt_amount__gt=F("sales__debt_paid_amount"))
+        open_debt = Q(sales__status__in=SALE_ACTIVE_STATUSES, sales__debt_amount__gt=F("sales__debt_paid_amount"))
         return Customer.objects.select_related("price_type").annotate(
             overdue_amount=Sum(
                 F("sales__debt_amount") - F("sales__debt_paid_amount"), filter=open_debt & Q(sales__debt_due_date__lt=today)

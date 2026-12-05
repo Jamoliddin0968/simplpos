@@ -331,6 +331,10 @@ def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
             return_to_batch(products[item.product_id], sib.batch, sib.base_quantity, mtype=StockMovement.Type.SALE_CANCEL,
                             user=user, doc=DocRef("sale", sale.id, item.id))
         item.markings.all().delete()
+    # Asl sotuv harakatlari "bekor qilingan" deb belgilanadi (qoldiq yuqoridagi teskari harakat bilan qaytdi)
+    StockMovement.objects.filter(
+        document_type="sale", document_id=sale.id, type=StockMovement.Type.SALE
+    ).update(status=StockMovement.Status.CANCELLED)
     if customer is not None:
         post_transaction(customer, CustomerTransaction.Type.SALE_CANCEL, -sale.debt_amount, user=user, doc_type="sale", doc_id=sale.id)
     sale.status = Sale.Status.CANCELLED
@@ -350,8 +354,10 @@ def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=Non
     require_open_shift(shift)
     customer = lock_customer(sale.customer_id) if sale.debt_amount > 0 else None
     sale = Sale.objects.select_for_update().get(pk=sale.pk)
-    if sale.status != Sale.Status.COMPLETED:
+    if sale.status == Sale.Status.CANCELLED:
         raise BusinessError("Bekor qilingan chekdan qaytarib bo'lmaydi.")
+    if sale.status == Sale.Status.RETURNED:
+        raise BusinessError("Chek to'liq qaytarilgan.")
     if not items:
         raise BusinessError("Qaytariladigan tovarlarni tanlang.")
 
@@ -431,6 +437,9 @@ def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=Non
     ret.refund_method = refund_method
     ret.vat_amount = r2(vat_total)
     ret.save()
+    fully = all(i.returned_quantity >= i.quantity for i in sale_items.values())
+    sale.status = Sale.Status.RETURNED if fully else Sale.Status.PARTIALLY_RETURNED
+    sale.save(update_fields=["status", "updated_at"])
     if debt_reduction > 0:
         sale.debt_paid_amount += debt_reduction
         sale.save(update_fields=["debt_paid_amount", "updated_at"])

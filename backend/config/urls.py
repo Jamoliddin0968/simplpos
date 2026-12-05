@@ -64,6 +64,7 @@ api_v1 = [
     path("reports/cashiers/", core.CashierReportView.as_view()),
     path("reports/abc/", core.AbcReportView.as_view()),
     path("reports/stock/", core.StockReportView.as_view()),
+    path("reports/stock-balances/", core.StockBalanceView.as_view()),
     path("", include(router.urls)),
 ]
 
