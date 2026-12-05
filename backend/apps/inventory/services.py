@@ -33,18 +33,21 @@ def current_stock(product: Product) -> Decimal:
     return D(Stock.objects.filter(product=product).values_list("quantity", flat=True).first())
 
 
-def _move(product: Product, batch: Batch, quantity: Decimal, mtype: str, user, doc: DocRef) -> StockMovement:
+def _move(
+    product: Product, batch: Batch, quantity: Decimal, mtype: str, user, doc: DocRef, *, allow_negative: bool = False
+) -> StockMovement:
     """Partiya qoldig'i (BatchStock) va umumiy qoldiqni (Stock) o'zgartiradi, jurnalga yozadi.
 
     Product oldindan bloklangan bo'lishi kerak (`lock_products`).
+    Umumiy qoldiq manfiy bo'lishi mumkin (kirimsiz sotuv). Partiya esa faqat `allow_negative=True`
+    bo'lganda (sotuv FEFO'si) manfiyga tushadi; aniq partiyadan chiqim (hisobdan chiqarish,
+    ta'minotchiga qaytarish) partiyada bor miqdordan oshmaydi.
     """
     quantity = r3(quantity)
     batch_stock, _ = BatchStock.objects.select_for_update().get_or_create(batch=batch, defaults={"product": product})
-    if batch_stock.quantity + quantity < 0:
+    if not allow_negative and quantity < 0 and batch_stock.quantity + quantity < 0:
         raise BusinessError(f"'{product.name}' partiyasida yetarli qoldiq yo'q.")
     stock, _ = Stock.objects.select_for_update().get_or_create(product=product)
-    if stock.quantity + quantity < 0:
-        raise BusinessError(f"'{product.name}' qoldig'i yetarli emas.")
     batch_stock.quantity = r3(batch_stock.quantity + quantity)
     batch_stock.save(update_fields=["quantity", "updated_at"])
     stock.quantity = r3(stock.quantity + quantity)
@@ -97,7 +100,60 @@ def add_batch(
         received_at=timezone.now(),
     )
     _move(product, batch, quantity, mtype, user, doc)
+    _settle_negative_batches(product, batch, user, doc)
     return batch
+
+
+def _settle_negative_batches(product: Product, new_batch: Batch, user, doc: DocRef) -> None:
+    """Yangi partiya hisobidan avval kirimsiz sotilgan (manfiy) partiyalarni yopadi.
+
+    Umumiy qoldiq o'zgarmaydi — faqat miqdor yangi partiyadan manfiy partiyaga o'tadi.
+    Shunday qilib keyingi FEFO sotuvlari mavjud tovarni to'g'ri ko'radi.
+    """
+    available = new_batch.remaining_quantity
+    negatives = (
+        BatchStock.objects.select_for_update()
+        .filter(product=product, quantity__lt=0)
+        .exclude(batch=new_batch)
+        .select_related("batch")
+        .order_by("batch__received_at", "batch_id")
+    )
+    for bs in negatives:
+        if available <= 0:
+            break
+        part = min(-bs.quantity, available)
+        _move(product, new_batch, -part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
+        _move(product, bs.batch, part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
+        available -= part
+
+
+def _overdraft_batch(product: Product) -> Batch:
+    """Qoldiq yetmaganda yetishmagan qism yoziladigan partiya.
+
+    Avval ochiq manfiy partiya, bo'lmasa eng oxirgi kirim partiyasi; tovar umuman kirim
+    qilinmagan bo'lsa — oxirgi tannarx bilan yangi "Kirimsiz sotuv" partiyasi ochiladi.
+    """
+    bs = (
+        BatchStock.objects.select_for_update()
+        .filter(product=product, quantity__lt=0)
+        .select_related("batch")
+        .order_by("batch__received_at", "batch_id")
+        .first()
+    )
+    if bs is not None:
+        bs.batch.stock = bs
+        return bs.batch
+    batch = product.batches.order_by("-received_at", "-id").first()
+    if batch is not None:
+        return Batch.objects.select_for_update().get(pk=batch.pk)
+    return Batch.objects.create(
+        product=product,
+        source=Batch.Source.NO_RECEIPT,
+        batch_number=DocumentSequence.next("batch"),
+        cost_price=r2(product.last_cost_price),
+        initial_quantity=ZERO,
+        received_at=timezone.now(),
+    )
 
 
 def fefo_batches(product: Product) -> list[Batch]:
@@ -116,13 +172,14 @@ def fefo_batches(product: Product) -> list[Batch]:
 
 
 def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) -> list[tuple[Batch, Decimal]]:
-    """FEFO bo'yicha ayiradi. Qaytaradi: [(partiya, olingan miqdor), ...]."""
+    """FEFO bo'yicha ayiradi. Qaytaradi: [(partiya, olingan miqdor), ...].
+
+    Qoldiq yetmasa ham to'xtamaydi (kirim qilinmasdan sotish mumkin): yetishmagan qism
+    `_overdraft_batch()` partiyasiga manfiy qilib yoziladi va keyingi kirim bilan yopiladi.
+    """
     need = r3(quantity)
     if need <= 0:
         raise BusinessError("Miqdor musbat bo'lishi kerak.")
-    available = current_stock(product)
-    if available < need:
-        raise BusinessError(f"'{product.name}' qoldig'i yetarli emas: mavjud {available}, kerak {need}.")
     taken: list[tuple[Batch, Decimal]] = []
     for batch in fefo_batches(product):
         if need <= 0:
@@ -132,7 +189,14 @@ def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) ->
         taken.append((batch, part))
         need -= part
     if need > 0:
-        raise BusinessError(f"'{product.name}' partiyalarida yetarli qoldiq yo'q.")
+        batch = _overdraft_batch(product)
+        _move(product, batch, -need, mtype, user, doc, allow_negative=True)
+        for i, (b, part) in enumerate(taken):
+            if b.pk == batch.pk:  # FEFO'da nolgacha olingan partiyaning o'zi bo'lsa — bitta qatorga qo'shamiz
+                taken[i] = (batch, part + need)
+                break
+        else:
+            taken.append((batch, need))
     return taken
 
 
@@ -204,7 +268,8 @@ def start_inventory(inventory: Inventory) -> Inventory:
     lines = []
     for p in products:
         if p.track_expiry:
-            for b in p.batches.filter(stock__quantity__gt=0).select_related("stock"):
+            # Manfiy partiyalar ham sanaladi — sanash natijasi ularni tuzatadi
+            for b in p.batches.exclude(stock__quantity=0).filter(stock__isnull=False).select_related("stock"):
                 lines.append(InventoryItem(inventory=inv, product=p, batch=b, expected_quantity=b.remaining_quantity, cost_price=b.cost_price))
         else:
             lines.append(InventoryItem(inventory=inv, product=p, expected_quantity=p.stock_quantity, cost_price=p.last_cost_price))

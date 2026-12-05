@@ -54,9 +54,12 @@ def test_package_sale_deducts_base_units(shop, cashier, card):
     assert sale.total_amount == D("132000")
 
 
-def test_cannot_sell_more_than_stock(shop, cashier, cash):
-    with pytest.raises(APIException):
-        sell(shop, cashier, shop["milk"], 11, [{"payment_method_id": cash.id, "amount": 110000}])
+def test_can_sell_more_than_stock(shop, cashier, cash):
+    """Kirim qilinmasdan ham sotish mumkin: qoldiq manfiyga tushadi."""
+    milk = shop["milk"]
+    sell(shop, cashier, milk, 11, [{"payment_method_id": cash.id, "amount": 110000}])
+    milk.refresh_from_db()
+    assert milk.stock_quantity == D("-1")
 
 
 def test_mixed_payment_and_debt_with_limit(shop, cashier, cash, card):

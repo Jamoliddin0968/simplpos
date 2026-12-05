@@ -64,3 +64,60 @@ def test_api_exposes_stock_from_new_models(shop, admin):
     r = client.get("/api/v1/batches/", {"product": milk.id, "ordering": "remaining_quantity"})
     assert r.status_code == 200
     assert sum(D(b["remaining_quantity"]) for b in r.json()["results"]) == D("10")
+
+
+# ---------------- Manfiy qoldiq: kirim qilinmasdan sotish ----------------
+
+
+def _sell(shop, cashier, cash, product, qty, price):
+    pkg = product.packages.get(is_base=True)
+    amount = qty * price
+    return create_sale(
+        user=cashier, shift=shop["shift"], items=[{"package_id": pkg.id, "quantity": qty}],
+        payments=[{"payment_method_id": cash.id, "amount": amount, "received_amount": amount}],
+    )
+
+
+def test_sale_more_than_stock_goes_negative(shop, cashier, cash):
+    milk = shop["milk"]  # 10 ta, 2 partiya
+    sale = _sell(shop, cashier, cash, milk, 13, 10000)
+    assert _check_consistent(milk) == D("-3")
+    # Yetishmagan qism bitta partiyaga manfiy yozilgan, sotuv qatori ham shu partiyani ko'rsatadi
+    assert BatchStock.objects.filter(product=milk, quantity__lt=0).count() == 1
+    item = sale.items.get()
+    assert sum(b.base_quantity for b in item.batches.all()) == D("13")
+
+    cancel_sale(sale, user=cashier, reason="test")
+    assert _check_consistent(milk) == D("10")
+    assert not BatchStock.objects.filter(product=milk, quantity__lt=0).exists()
+
+
+def test_product_never_received_can_be_sold(shop, admin, cashier, cash):
+    from apps.inventory.models import Batch
+
+    p = make_product("Kirimsiz", "5000", last_cost_price=D("3000"))
+    _sell(shop, cashier, cash, p, 2, 5000)
+    assert _check_consistent(p) == D("-2")
+    batch = p.batches.get()
+    assert batch.source == Batch.Source.NO_RECEIPT
+    assert batch.cost_price == D("3000")
+
+
+def test_next_purchase_settles_negative_batch(shop, admin, cashier, cash):
+    from apps.inventory.models import StockMovement
+
+    from .conftest import stock_in
+
+    p = make_product("Kirimsiz 2", "5000")
+    _sell(shop, cashier, cash, p, 4, 5000)
+    stock_in(admin, p, [(10, 3000, None)])
+    assert _check_consistent(p) == D("6")
+    # Manfiy partiya yopilgan, qolgan 6 ta yangi partiyada
+    assert not BatchStock.objects.filter(product=p, quantity__lt=0).exists()
+    assert sorted(BatchStock.objects.filter(product=p).values_list("quantity", flat=True)) == [D("0"), D("6")]
+    assert StockMovement.objects.filter(product=p, type=StockMovement.Type.NEGATIVE_SETTLE).count() == 2
+
+    # Keyingi sotuv FEFO bo'yicha yangi partiyadan oladi
+    _sell(shop, cashier, cash, p, 6, 5000)
+    assert _check_consistent(p) == D("0")
+    assert not BatchStock.objects.filter(product=p, quantity__lt=0).exists()

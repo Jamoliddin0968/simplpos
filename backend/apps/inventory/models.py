@@ -10,6 +10,8 @@ class Batch(TimeStampedModel):
         PURCHASE = "purchase", "Kirim"
         INVENTORY_SURPLUS = "inventory_surplus", "Inventarizatsiya ortiqchasi"
         OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
+        # Tovar hech qachon kirim qilinmagan holda sotilganda ochiladigan partiya (qoldig'i manfiy bo'ladi)
+        NO_RECEIPT = "no_receipt", "Kirimsiz sotuv"
 
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="batches")
     source = models.CharField(max_length=20, choices=Source.choices)
@@ -41,21 +43,22 @@ class Stock(models.Model):
     """Umumiy qoldiq: har bir tovar uchun bitta qator (barcha partiyalar yig'indisi).
 
     Faqat `inventory.services._move()` orqali o'zgaradi — har doim `BatchStock` bilan birga.
+    Manfiy bo'lishi mumkin: tovar kirim qilinmasdan sotilsa (keyingi kirim bilan yopiladi).
     """
 
     product = models.OneToOneField("catalog.Product", on_delete=models.CASCADE, related_name="stock")
     quantity = qty()
     updated_at = models.DateTimeField(auto_now=True)
 
-    class Meta:
-        constraints = [models.CheckConstraint(condition=Q(quantity__gte=0), name="stock_quantity_non_negative")]
-
     def __str__(self):
         return f"{self.product}: {self.quantity}"
 
 
 class BatchStock(models.Model):
-    """Partiya bo'yicha qoldiq: har bir partiya uchun bitta qator."""
+    """Partiya bo'yicha qoldiq: har bir partiya uchun bitta qator.
+
+    Faqat sotuv (FEFO) qoldiqdan ko'p bo'lganda manfiy bo'ladi; keyingi kirim uni yopadi.
+    """
 
     batch = models.OneToOneField(Batch, on_delete=models.CASCADE, related_name="stock")
     product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="batch_stocks")
@@ -63,7 +66,6 @@ class BatchStock(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=Q(quantity__gte=0), name="batch_stock_non_negative")]
         indexes = [models.Index(fields=["product", "quantity"], name="batch_stock_product_idx")]
 
     def __str__(self):
@@ -80,6 +82,8 @@ class StockMovement(CreatedModel):
         INVENTORY = "inventory", "Inventarizatsiya"
         WRITE_OFF = "write_off", "Hisobdan chiqarish"
         OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
+        # Yangi kirim manfiy partiyani yopadi: yangi partiyadan − , manfiy partiyaga + (umumiy qoldiq o'zgarmaydi)
+        NEGATIVE_SETTLE = "negative_settle", "Manfiy qoldiq yopildi"
 
     class Status(models.TextChoices):
         DONE = "done", "Bajarildi"
