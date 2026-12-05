@@ -11,26 +11,9 @@
     ],
     "menu": "Меню",
     "demo": "Записаться на демо",
-    "region": "Для розницы Узбекистана",
-    "hero": [
-      "Ваш магазин.",
-      "Всё под контролем."
-    ],
-    "intro": "Проводите продажи, следите за остатками и учитывайте nasiya. Касса и отчёты владельца работают с одними данными.",
-    "proof": "Касса для Windows и macOS · Веб кабинет владельца",
-    "preview": "Пример отчёта",
-    "dashboard": "Обзор магазина",
-    "today": "Сегодня",
-    "sales": "Продажи",
-    "checks": "Чеки",
-    "average": "Средний чек",
-    "chart": "Продажи за смену",
-    "activity": "Последние операции",
-    "rows": [
-      "Продажа №148",
-      "Утренний приход",
-      "Оплата долга"
-    ],
+    "hero": "Касса, склад и nasiya в одной программе",
+    "intro": "Для магазинов Узбекистана: продажи по штрихкоду, остатки по партиям и долги покупателей. Кассир и владелец работают с одними данными.",
+    "proof": "Касса для Windows и macOS · веб-кабинет владельца",
     "feature_title": "Всё, что нужно в течение смены",
     "features": [
       [
@@ -44,11 +27,24 @@
         ],
         [
           "Корзина",
-          "Молоко 1 л",
-          "Хлеб",
-          "Яблоки 1,25 кг",
-          "К оплате",
-          "38 750"
+          [
+            [
+              "Молоко 1 л",
+              "12 000"
+            ],
+            [
+              "Хлеб",
+              "4 000"
+            ],
+            [
+              "Яблоки 1,25 кг",
+              "22 750"
+            ]
+          ],
+          [
+            "К оплате",
+            "38 750"
+          ]
         ]
       ],
       [
@@ -62,11 +58,24 @@
         ],
         [
           "Остатки",
-          "Молоко 1 л",
-          "Хлеб",
-          "Яблоки",
-          "Позиций в примере",
-          "3"
+          [
+            [
+              "Молоко 1 л",
+              "24 шт"
+            ],
+            [
+              "Хлеб",
+              "6 шт"
+            ],
+            [
+              "Яблоки",
+              "31,5 кг"
+            ]
+          ],
+          [
+            "Заканчивается",
+            "Хлеб"
+          ]
         ]
       ],
       [
@@ -80,11 +89,24 @@
         ],
         [
           "История долга",
-          "Покупка №140",
-          "Погашение",
-          "Покупка №146",
-          "Остаток долга",
-          "89 500"
+          [
+            [
+              "Покупка №140",
+              "+154 500"
+            ],
+            [
+              "Погашение",
+              "−120 000"
+            ],
+            [
+              "Покупка №146",
+              "+55 000"
+            ]
+          ],
+          [
+            "Остаток долга",
+            "89 500"
+          ]
         ]
       ],
       [
@@ -98,17 +120,28 @@
         ],
         [
           "Отчёт по смене",
-          "Наличные",
-          "Карта",
-          "Возвраты",
-          "Выручка",
-          "4 286 500"
+          [
+            [
+              "Наличные",
+              "2 911 500"
+            ],
+            [
+              "Карта",
+              "1 490 000"
+            ],
+            [
+              "Возвраты",
+              "−115 000"
+            ]
+          ],
+          [
+            "Выручка",
+            "4 286 500"
+          ]
         ]
       ]
     ],
     "example": "Демонстрационные данные",
-    "tagline": "У кассира под рукой всё для продажи. У владельца есть данные для решений.",
-    "start": "Подключение",
     "start_title": "От каталога до первой смены",
     "steps": [
       [
@@ -124,7 +157,6 @@
         "Вместе откроем смену, проведём пробные операции и проверим итоговый отчёт."
       ]
     ],
-    "photo_alt": "Кассир сканирует продукты за кассой небольшого магазина",
     "pricing": "Тарифы",
     "price_title": "Одна подписка на магазин",
     "monthly": "За месяц",
@@ -158,11 +190,11 @@
       ],
       [
         "Что произойдёт при отключении интернета?",
-        "Кассе нужен доступ к серверу. Если связь с сервером прервётся, оформление продаж через него станет недоступно. На демо обсудим вариант подключения для вашей точки."
+        "Зависит от установки. Если сервер стоит на компьютере в магазине (Windows), продажи идут без интернета. Если касса работает через облачный сервер, без связи с ним продажи не оформляются. На демо подберём вариант для вашей точки."
       ],
       [
         "Как подключается фискальная касса?",
-        "Перед запуском подбираем схему работы с зарегистрированной онлайн кассой или виртуальной кассой и проверяем её на вашей точке."
+        "Перед запуском подбираем схему работы с зарегистрированной онлайн-кассой или виртуальной кассой и проверяем её на вашей точке."
       ],
       [
         "Можно подключить ещё одного кассира?",
@@ -185,7 +217,10 @@
     "limited": "Слишком много заявок. Попробуйте позже.",
     "nameRequired": "Укажите ваше имя.",
     "phoneInvalid": "Введите номер в формате +998 90 123 45 67.",
-    "consentRequired": "Подтвердите согласие на связь по заявке."
+    "consentRequired": "Подтвердите согласие на связь по заявке.",
+    "receipt_caption": "Так выглядит чек SimplPOS на 80 мм: смешанная оплата и nasiya в одной продаже. Данные демонстрационные.",
+    "setup_period": "разово",
+    "footer_note": "Касса и складской учёт для магазинов Узбекистана"
   },
   "uz": {
     "title": "SimplPOS — O‘zbekiston do‘konlari uchun kassa va ombor hisobi",
@@ -199,26 +234,9 @@
     ],
     "menu": "Menyu",
     "demo": "Demoga yozilish",
-    "region": "O‘zbekistondagi chakana savdo uchun",
-    "hero": [
-      "Do‘koningiz.",
-      "Hammasi nazoratda."
-    ],
-    "intro": "Savdo qiling, qoldiqlarni kuzating va nasiyani hisobga oling. Kassa va egasining hisobotlari bir xil ma’lumotlarga tayanadi.",
-    "proof": "Windows va macOS uchun kassa · Do‘kon egasi uchun veb kabinet",
-    "preview": "Hisobot namunasi",
-    "dashboard": "Do‘kon sharhi",
-    "today": "Bugun",
-    "sales": "Savdo",
-    "checks": "Cheklar",
-    "average": "O‘rtacha chek",
-    "chart": "Smena davomidagi savdo",
-    "activity": "So‘nggi amallar",
-    "rows": [
-      "Savdo №148",
-      "Ertalabki kirim",
-      "Qarz to‘lovi"
-    ],
+    "hero": "Kassa, ombor va nasiya bitta dasturda",
+    "intro": "O‘zbekiston do‘konlari uchun: shtrixkod bo‘yicha savdo, partiyalar bo‘yicha qoldiq va xaridorlar nasiyasi. Kassir va do‘kon egasi bir xil ma’lumot bilan ishlaydi.",
+    "proof": "Windows va macOS uchun kassa · do‘kon egasi uchun veb-kabinet",
     "feature_title": "Smena davomida kerak bo‘ladigan hamma narsa",
     "features": [
       [
@@ -232,11 +250,24 @@
         ],
         [
           "Savat",
-          "Sut 1 l",
-          "Non",
-          "Olma 1,25 kg",
-          "Jami",
-          "38 750"
+          [
+            [
+              "Sut 1 l",
+              "12 000"
+            ],
+            [
+              "Non",
+              "4 000"
+            ],
+            [
+              "Olma 1,25 kg",
+              "22 750"
+            ]
+          ],
+          [
+            "Jami",
+            "38 750"
+          ]
         ]
       ],
       [
@@ -250,11 +281,24 @@
         ],
         [
           "Qoldiqlar",
-          "Sut 1 l",
-          "Non",
-          "Olma",
-          "Namunadagi mahsulotlar",
-          "3"
+          [
+            [
+              "Sut 1 l",
+              "24 dona"
+            ],
+            [
+              "Non",
+              "6 dona"
+            ],
+            [
+              "Olma",
+              "31,5 kg"
+            ]
+          ],
+          [
+            "Kam qoldi",
+            "Non"
+          ]
         ]
       ],
       [
@@ -268,11 +312,24 @@
         ],
         [
           "Qarz tarixi",
-          "Xarid №140",
-          "Qarz to‘lovi",
-          "Xarid №146",
-          "Qarz qoldig‘i",
-          "89 500"
+          [
+            [
+              "Xarid №140",
+              "+154 500"
+            ],
+            [
+              "Qarz to‘lovi",
+              "−120 000"
+            ],
+            [
+              "Xarid №146",
+              "+55 000"
+            ]
+          ],
+          [
+            "Qarz qoldig‘i",
+            "89 500"
+          ]
         ]
       ],
       [
@@ -286,17 +343,28 @@
         ],
         [
           "Smena hisoboti",
-          "Naqd",
-          "Karta",
-          "Qaytarishlar",
-          "Tushum",
-          "4 286 500"
+          [
+            [
+              "Naqd",
+              "2 911 500"
+            ],
+            [
+              "Karta",
+              "1 490 000"
+            ],
+            [
+              "Qaytarishlar",
+              "−115 000"
+            ]
+          ],
+          [
+            "Tushum",
+            "4 286 500"
+          ]
         ]
       ]
     ],
     "example": "Namuna ma’lumotlari",
-    "tagline": "Kassirda savdo uchun kerakli vositalar. Do‘kon egasida qaror uchun kerakli ma’lumotlar.",
-    "start": "Ulash",
     "start_title": "Katalogdan birinchi smenagacha",
     "steps": [
       [
@@ -312,7 +380,6 @@
         "Birga smenani ochamiz, amallarni sinab ko‘ramiz va yakuniy hisobotni tekshiramiz."
       ]
     ],
-    "photo_alt": "Kichik do‘konda kassir mahsulotni skanerlamoqda",
     "pricing": "Tariflar",
     "price_title": "Bir do‘kon uchun bitta obuna",
     "monthly": "Oyiga",
@@ -346,7 +413,7 @@
       ],
       [
         "Internet uzilsa nima bo‘ladi?",
-        "Kassa serverga ulanishi kerak. Server bilan aloqa uzilsa, u orqali savdoni rasmiylashtirib bo‘lmaydi. Demoda do‘koningiz uchun ulanish variantini muhokama qilamiz."
+        "O‘rnatishga bog‘liq. Server do‘kondagi kompyuterda (Windows) tursa, savdo internetsiz ishlaydi. Kassa bulutdagi serverga ulangan bo‘lsa, aloqa uzilganda savdoni rasmiylashtirib bo‘lmaydi. Demoda do‘koningizga mos variantni tanlaymiz."
       ],
       [
         "Fiskal kassa qanday ulanadi?",
@@ -373,6 +440,9 @@
     "limited": "Arizalar soni oshib ketdi. Keyinroq urinib ko‘ring.",
     "nameRequired": "Ismingizni kiriting.",
     "phoneInvalid": "Raqamni +998 90 123 45 67 shaklida kiriting.",
-    "consentRequired": "Bog‘lanish uchun roziligingizni tasdiqlang."
+    "consentRequired": "Bog‘lanish uchun roziligingizni tasdiqlang.",
+    "receipt_caption": "SimplPOS cheki 80 mm qog‘ozda shunday chiqadi: bitta savdoda aralash to‘lov va nasiya. Ma’lumotlar namuna uchun.",
+    "setup_period": "bir martalik",
+    "footer_note": "O‘zbekiston do‘konlari uchun kassa va ombor hisobi"
   }
 }

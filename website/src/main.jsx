@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Alert, Button, Checkbox, Collapse, ConfigProvider, Form, Input, Segmented, Tabs } from 'antd';
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/600.css';
 import translations from './copy.json';
 import './site.css';
 
@@ -16,12 +19,8 @@ function Brand({ href = home }) {
 
 function DemoLink({ small = false }) {
   return <Button type="primary" size={small ? 'middle' : 'large'} className={small ? 'desktop-cta' : undefined} href="#demo">
-    {copy.demo} <span aria-hidden="true">↗</span>
+    {copy.demo}
   </Button>;
-}
-
-function Eyebrow({ children }) {
-  return <p className="eyebrow"><span />{children}</p>;
 }
 
 function Checks({ items }) {
@@ -31,7 +30,7 @@ function Checks({ items }) {
 function Navigation() {
   const [open, setOpen] = useState(false);
   const toggle = useRef(null);
-  return <header className="shell nav-wrap" onKeyDown={event => {
+  return <header className="nav-wrap" onKeyDown={event => {
     if (event.key === 'Escape' && open) {
       setOpen(false);
       toggle.current.focus();
@@ -55,99 +54,93 @@ function Navigation() {
   </header>;
 }
 
-function DashboardPreview() {
-  const bars = [28, 42, 36, 65, 53, 74, 63, 92, 76, 85, 62, 73];
-  const metrics = [[copy.sales, '4 286 500'], [copy.checks, '148'], [copy.average, '28 963']];
-  return <figure className="preview">
-    <figcaption className="preview-label"><span />{copy.preview}</figcaption>
-    <div className="dashboard">
-      <div className="dash-top"><i className="mark" aria-hidden="true" /><b>SimplPOS</b><span className="avatar">S</span></div>
-      <div className="dash-main">
-        <header><h2>{copy.dashboard}</h2><span>{copy.today}</span></header>
-        <div className="metrics">
-          {metrics.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
-        </div>
-        <div className="chart">
-          <b>{copy.chart}</b>
-          <div className="bars" aria-hidden="true">{bars.map(height => <i key={height} style={{ '--bar': `${height}%` }} />)}</div>
-          <div className="times" aria-hidden="true">{['09:00', '12:00', '15:00', '18:00'].map(time => <span key={time}>{time}</span>)}</div>
-        </div>
-        <div className="dash-activity"><b>{copy.activity}</b><div><span>{copy.rows[0]}</span><strong>+74 500</strong></div></div>
+// A sale as the product prints it (admin/src/pages/pos/Receipt.tsx): the printer always prints Uzbek labels.
+const receipt = {
+  store: 'BARAKA MARKET',
+  meta: [['Chek', 'S-000148'], ['Sana', '05.12.2026 18:42'], ['Kassir', 'Dilnoza'], ['Mijoz', 'Akmal Karimov']],
+  items: [
+    ['Sut 1 l', '2 x 12 000', '24 000'],
+    ['Non', '1 x 4 000', '4 000'],
+    ['Olma', '1,25 x 18 200', '22 750'],
+    ['Guruch lazer 1 kg', '3 x 21 000', '63 000'],
+    ['Paxta yog‘i 1 l', '1 x 24 500', '24 500'],
+  ],
+  total: '138 250',
+  payments: [['Naqd', '50 000'], ['Karta', '60 000']],
+  debt: '28 250',
+  due: '20.12.2026',
+};
+
+function Row({ label, value, className }) {
+  return <div className={className ? `row ${className}` : 'row'}><span>{label}</span><span>{value}</span></div>;
+}
+
+function ReceiptSample() {
+  return <figure className="hero-receipt">
+    <div className="paper-shadow">
+      <div className="paper" lang="uz">
+        <p className="paper-store">{receipt.store}</p>
+        <hr />
+        {receipt.meta.map(([label, value]) => <Row key={label} label={label} value={value} />)}
+        <hr />
+        {receipt.items.map(([name, quantity, sum]) => <div key={name} className="paper-item">
+          <span>{name}</span>
+          <Row label={quantity} value={sum} />
+        </div>)}
+        <hr />
+        <Row label="JAMI" value={receipt.total} className="paper-total" />
+        {receipt.payments.map(([label, value]) => <Row key={label} label={label} value={value} />)}
+        <Row label="Nasiya" value={receipt.debt} className="paper-debt" />
+        <Row label="To‘lov muddati" value={receipt.due} className="paper-small" />
+        <hr />
+        <p className="paper-thanks">Xaridingiz uchun rahmat!</p>
       </div>
     </div>
-    <div className="receipt" aria-hidden="true"><small>{copy.rows[2]}</small><strong>+120 000</strong><i>✓</i></div>
+    <figcaption>{copy.receipt_caption}</figcaption>
   </figure>;
 }
 
 function Hero() {
   return <section className="shell hero">
     <div className="hero-copy">
-      <Eyebrow>{copy.region}</Eyebrow>
-      <h1>{copy.hero[0]}<br /><span>{copy.hero[1]}</span></h1>
+      <h1>{copy.hero}</h1>
       <p className="intro">{copy.intro}</p>
       <DemoLink />
       <p className="proof">{copy.proof}</p>
     </div>
-    <DashboardPreview />
+    <ReceiptSample />
   </section>;
 }
 
 function Features() {
-  const items = copy.features.map(([label, title, description, checks, sample]) => ({
+  const items = copy.features.map(([label, title, description, checks, [sampleTitle, rows, [totalLabel, totalValue]]]) => ({
     key: label,
     label,
     children: <article className="feature-panel">
       <div><h3>{title}</h3><p>{description}</p><Checks items={checks} /></div>
       <div className="feature-visual">
         <div className="sample">
-          <header><strong>{sample[0]}</strong><small>{copy.example}</small></header>
-          {sample.slice(1, 4).map(row => <div key={row} className="sample-row"><span>{row}</span><i /></div>)}
-          <div className="sample-total"><span>{sample[4]}</span><strong>{sample[5]}</strong></div>
+          <header><strong>{sampleTitle}</strong><small>{copy.example}</small></header>
+          {rows.map(([name, value]) => <div key={name} className="sample-row"><span>{name}</span><span>{value}</span></div>)}
+          <div className="sample-total"><span>{totalLabel}</span><strong>{totalValue}</strong></div>
         </div>
       </div>
     </article>,
   }));
   return <section className="shell section" id="features">
-    <Eyebrow>{copy.nav[0]}</Eyebrow>
-    <h2 id="features-title">{copy.feature_title}</h2>
+    <h2>{copy.feature_title}</h2>
     <Tabs className="feature-tabs" type="card" animated={false} items={items} />
   </section>;
 }
 
-function Manifesto() {
-  const line = useRef(null);
-  useEffect(() => {
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const paragraph = line.current;
-    paragraph.classList.add('reveal-ready');
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        paragraph.classList.add('revealed');
-        observer.disconnect();
-      }
-    }, { threshold: 0.35 });
-    observer.observe(paragraph);
-    return () => observer.disconnect();
-  }, []);
-  return <section className="manifesto"><p className="shell" ref={line}>
-    {copy.tagline.split(' ').map((word, index) => <React.Fragment key={index}>
-      <span style={{ '--delay': `${index * 38}ms` }}>{word}</span>{' '}
-    </React.Fragment>)}
-  </p></section>;
-}
-
 function Setup() {
   return <section className="shell section setup" id="setup">
-    <div>
-      <Eyebrow>{copy.start}</Eyebrow>
-      <h2>{copy.start_title}</h2>
-      <ol className="steps">
-        {copy.steps.map(([title, description], index) => <li key={title}>
-          <span aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div>
-        </li>)}
-      </ol>
-    </div>
-    <img src="/social.jpg" alt={copy.photo_alt} width="1100" height="825" loading="lazy" />
+    <h2>{copy.start_title}</h2>
+    <ol className="steps">
+      {copy.steps.map(([title, description], index) => <li key={title}>
+        <span aria-hidden="true">{index + 1}</span><h3>{title}</h3><p>{description}</p>
+      </li>)}
+    </ol>
   </section>;
 }
 
@@ -156,7 +149,6 @@ function Pricing() {
   const currency = language === 'ru' ? 'сум' : 'so‘m';
   return <section className="pricing section" id="pricing">
     <div className="shell">
-      <Eyebrow>{copy.pricing}</Eyebrow>
       <h2>{copy.price_title}</h2>
       <div className="pricing-grid">
         <article className="plan">
@@ -175,7 +167,7 @@ function Pricing() {
           <DemoLink />
         </article>
         <aside className="pricing-extras">
-          <article><h3>{copy.setup}</h3><strong>490 000 {currency}</strong><p>{copy.setup_desc}</p></article>
+          <article><h3>{copy.setup}</h3><strong>490 000 {currency}, {copy.setup_period}</strong><p>{copy.setup_desc}</p></article>
           <article><h3>{copy.extra}</h3><strong>79 000 {copy.period_month}</strong><p>{copy.extra_desc}</p></article>
           <p>{copy.extras}</p>
         </aside>
@@ -186,7 +178,7 @@ function Pricing() {
 
 function FAQ() {
   return <section className="shell section faq" id="faq">
-    <div><Eyebrow>{copy.nav[3]}</Eyebrow><h2>{copy.faq_intro}</h2></div>
+    <h2>{copy.faq_intro}</h2>
     <Collapse
       className="faq-questions"
       ghost
@@ -256,7 +248,7 @@ function DemoForm() {
           <Checkbox>{copy.consent}</Checkbox>
         </Form.Item>
         <Button htmlType="submit" type="primary" size="large" loading={state === 'sending'}>
-          {state === 'sending' ? copy.sending : copy.submit} <span aria-hidden="true">↗</span>
+          {state === 'sending' ? copy.sending : copy.submit}
         </Button>
       </Form>
     </div>
@@ -267,9 +259,13 @@ function App() {
   return <>
     <a className="skip" href="#main">{copy.skip}</a>
     <Navigation />
-    <main id="main"><Hero /><Features /><Manifesto /><Setup /><Pricing /><FAQ /><DemoForm /></main>
+    <main id="main"><Hero /><Features /><Setup /><Pricing /><FAQ /><DemoForm /></main>
     <footer className="shell footer">
-      <Brand href="#main" />
+      <div className="footer-brand">
+        <Brand href="#main" />
+        <p>{copy.footer_note}</p>
+        <p>© {new Date().getFullYear()} SimplPOS</p>
+      </div>
       <details><summary>{copy.privacy}</summary><p>{copy.privacy_text}</p></details>
     </footer>
   </>;
@@ -285,7 +281,8 @@ const theme = {
     borderRadius: 8,
     controlHeight: 44,
     controlHeightLG: 48,
-    fontFamily: 'Manrope, system-ui, sans-serif',
+    fontFamily: "'Manrope Variable', system-ui, sans-serif",
+    fontWeightStrong: 650,
   },
   components: {
     Button: { fontWeight: 650, primaryShadow: 'none' },
