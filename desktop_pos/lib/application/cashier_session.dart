@@ -134,10 +134,7 @@ class Cashier extends ChangeNotifier {
 
   Future<void> openShift(String opening) async {
     final generation = _session;
-    final current = await api.post('shifts/open/', {
-      'cash_register': register!['id'],
-      'opening_cash': opening,
-    });
+    final current = await api.openShift(register!['id'] as int, opening);
     if (generation != _session) return;
     shift = current;
     _notify();
@@ -145,10 +142,11 @@ class Cashier extends ChangeNotifier {
 
   Future<void> takeShift(String amount) async {
     final generation = _session;
-    final current = await api.post('shifts/$shiftId/change_cashier/', {
-      'cashier': user!['id'],
-      'handover_cash': amount.isEmpty ? null : amount,
-    });
+    final current = await api.takeShift(
+      shiftId,
+      user!['id'] as int,
+      amount.isEmpty ? null : amount,
+    );
     if (generation != _session) return;
     shift = current;
     _notify();

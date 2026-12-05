@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
+
 import 'package:simplpos_cashier/core/values.dart';
 
 class WindowsUpdate {
@@ -83,17 +85,32 @@ class WindowsUpdate {
 
   static Stream<List<int>> _download(Uri uri, int limit) async* {
     const timeout = Duration(seconds: 20);
-    final client = HttpClient()..connectionTimeout = timeout;
+    final client = Dio(
+      BaseOptions(
+        connectTimeout: timeout,
+        receiveTimeout: timeout,
+        followRedirects: false,
+        validateStatus: (_) => true,
+      ),
+    );
     try {
-      final request = await client.getUrl(uri).timeout(timeout);
-      request.followRedirects = false;
-      final response = await request.close().timeout(timeout);
+      final response = await client
+          .getUri<ResponseBody>(
+            uri,
+            options: Options(responseType: ResponseType.stream),
+          )
+          .timeout(timeout);
+      final body = response.data;
+      final size = int.tryParse(
+        response.headers.value(Headers.contentLengthHeader) ?? '',
+      );
       if (response.statusCode != HttpStatus.ok ||
-          response.contentLength > limit) {
+          body == null ||
+          (size != null && size > limit)) {
         throw const HttpException('Update download failed.');
       }
       var received = 0;
-      await for (final chunk in response.timeout(timeout)) {
+      await for (final chunk in body.stream.timeout(timeout)) {
         received += chunk.length;
         if (received > limit) {
           throw const HttpException('Update exceeds the size limit.');

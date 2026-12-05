@@ -62,3 +62,14 @@ flutter build apk --debug --target-platform android-arm64
 Тестовый APK появится в `build/app/outputs/flutter-apk/app-debug.apk`. Он подходит для установки на Galaxy A17 во время пилота. Публикация требует отдельного ключа подписи.
 
 Для оплаты картой примите сумму на банковском терминале, затем отметьте подтверждение в окне оплаты SimplPOS. После ошибки связи повторите отправку чека из SimplPOS с той же оплатой. Платёж на терминале выполняется один раз. Фискализация ведётся действующим способом магазина.
+
+## API-клиент Flutter
+
+Dio выполняет запросы, Retrofit генерирует клиент из `lib/data/api/pos_rest_client.dart`, а `json_serializable` генерирует преобразования моделей из `lib/data/api/payloads.dart`. После изменения объявлений клиента или моделей обновите файлы `.g.dart` и сохраните их вместе с исходниками.
+
+```sh
+flutter pub get
+dart run build_runner build
+flutter analyze
+flutter test
+```

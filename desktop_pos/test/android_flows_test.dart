@@ -3,18 +3,17 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplpos_cashier/app.dart';
 import 'package:simplpos_cashier/application/providers.dart';
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/data/pos_api.dart';
 
-import 'widget_test.dart' show response;
+import 'support/mock_adapter.dart';
 
 const android = TargetPlatformVariant({TargetPlatform.android});
 
-Future<void> start(WidgetTester tester, MockClient client) async {
+Future<void> start(WidgetTester tester, MockAdapter adapter) async {
   tester.view.physicalSize = const Size(320, 694);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -22,7 +21,7 @@ Future<void> start(WidgetTester tester, MockClient client) async {
   addTearDown(tester.view.resetViewInsets);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
-  final api = PosApi('https://example.com', client: client);
+  final api = PosApi('https://example.com', adapter: adapter);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -46,14 +45,14 @@ void main() {
       Json? created;
       await start(
         tester,
-        MockClient((request) async {
-          visited.add(request.url.path);
-          if (request.url.path == '/api/v1/products/' &&
+        MockAdapter((request, body) async {
+          visited.add(request.uri.path);
+          if (request.uri.path == '/api/v1/products/' &&
               request.method == 'POST') {
-            created = map(jsonDecode(request.body));
-            return response({'id': 13, ...created!}, 201);
+            created = map(jsonDecode(body));
+            return jsonResponse({'id': 13, ...created!}, 201);
           }
-          return response(switch (request.url.path) {
+          return jsonResponse(switch (request.uri.path) {
             '/api/v1/auth/login/' => {
               'access': 'token',
               'user': {
@@ -94,7 +93,7 @@ void main() {
                 },
               ],
             },
-            _ => throw StateError('Unexpected request: ${request.url}'),
+            _ => throw StateError('Unexpected request: ${request.uri}'),
           });
         }),
       );
@@ -131,14 +130,14 @@ void main() {
       final submissions = <Json>[];
       await start(
         tester,
-        MockClient((request) async {
-          if (request.url.path == '/api/v1/sales/') {
-            submissions.add(map(jsonDecode(request.body)));
+        MockAdapter((request, body) async {
+          if (request.uri.path == '/api/v1/sales/') {
+            submissions.add(map(jsonDecode(body)));
             if (submissions.length == 1) {
-              return response({'detail': 'Unavailable'}, 503);
+              return jsonResponse({'detail': 'Unavailable'}, 503);
             }
           }
-          return response(switch (request.url.path) {
+          return jsonResponse(switch (request.uri.path) {
             '/api/v1/auth/login/' => {
               'access': 'token',
               'user': {
@@ -177,7 +176,7 @@ void main() {
               'items': [],
               'payments': [],
             },
-            _ => throw StateError('Unexpected request: ${request.url}'),
+            _ => throw StateError('Unexpected request: ${request.uri}'),
           });
         }),
       );

@@ -1,17 +1,37 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
 
+import 'api/payloads.dart';
+import 'api/pos_rest_client.dart';
+
 class PosApi {
-  PosApi(String baseUrl, {http.Client? client})
-    : base = parseBase(baseUrl),
-      _client = client ?? http.Client();
+  PosApi(String baseUrl, {HttpClientAdapter? adapter})
+    : base = parseBase(baseUrl) {
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: base.toString(),
+        connectTimeout: _deadline,
+        sendTimeout: _deadline,
+        receiveTimeout: _deadline,
+        followRedirects: false,
+        headers: {'Accept': 'application/json'},
+        contentType: Headers.jsonContentType,
+      ),
+    );
+    if (adapter != null) _dio.httpClientAdapter = adapter;
+    _rest = PosRestClient(_dio);
+  }
+
+  static const _deadline = Duration(seconds: 15);
+  static final _route = RegExp(r'^(?:[a-zA-Z0-9_-]+/)+$');
 
   final Uri base;
-  final http.Client _client;
+  late final Dio _dio;
+  late final PosRestClient _rest;
   String? _access;
   String? _refresh;
   Future<Json> scanProduct(String code, Object? customerId) async =>
@@ -39,8 +59,9 @@ class PosApi {
     }),
   );
 
-  Future<Json> createCustomer(String name, String phone) =>
-      post('customers/', {'full_name': name, 'phone': phone});
+  Future<Json> createCustomer(String name, String phone) => _jsonObject(
+    (token) => _rest.createCustomer(token, CreateCustomerRequest(name, phone)),
+  );
 
   Future<Json> cashOperation(
     int shiftId,
@@ -100,7 +121,38 @@ class PosApi {
     int shiftId,
     Map<String, String> actual,
     String note,
-  ) => post('shifts/$shiftId/close/', {'actual': actual, 'note': note});
+  ) => _jsonObject(
+    (token) =>
+        _rest.closeShift(token, shiftId, CloseShiftRequest(actual, note)),
+  );
+
+  Future<Json> openShift(int cashRegister, String openingCash) => _jsonObject(
+    (token) =>
+        _rest.openShift(token, OpenShiftRequest(cashRegister, openingCash)),
+  );
+
+  Future<Json> takeShift(int id, int cashier, String? amount) => _jsonObject(
+    (token) =>
+        _rest.takeShift(token, id, ShiftHandoverRequest(cashier, amount)),
+  );
+
+  Future<void> countInventory(
+    int inventoryId,
+    int itemId,
+    String quantity,
+  ) async {
+    await _authorized(
+      (token) => _rest.countInventory(token, inventoryId, [
+        InventoryCountRequest(itemId, quantity),
+      ]),
+    );
+  }
+
+  Future<Json> quoteSale(Json sale) =>
+      _jsonObject((token) => _rest.quote(token, sale));
+
+  Future<Json> sell(Json sale) =>
+      _jsonObject((token) => _rest.sell(token, sale));
 
   Future<void>? _refreshing;
   bool _closed = false;
@@ -125,20 +177,15 @@ class PosApi {
   }
 
   Future<Json> login(String username, String password) async {
-    final result = map(
-      await _send(
-        'POST',
-        'auth/login/',
-        body: {'username': username, 'password': password},
-        signedIn: false,
-      ),
+    final result = await _call(
+      () => _rest.login(LoginRequest(username, password)),
     );
-    _access = result['access'] as String?;
-    _refresh = result['refresh'] as String?;
+    _access = result.access;
+    _refresh = result.refresh;
     if (_access == null) {
       throw const PosError('Server kirish tokenini qaytarmadi.');
     }
-    return map(result['user']);
+    return result.user ?? {};
   }
 
   Future<Object?> get(String path, [Map<String, Object?> query = const {}]) =>
@@ -165,98 +212,118 @@ class PosApi {
     Object? body,
     Map<String, Object?> query = const {},
   }) async {
-    final token = _access;
+    if (!_route.hasMatch(path)) {
+      throw const PosError('API manzili noto‘g‘ri.');
+    }
+    final params = {
+      for (final entry in query.entries)
+        if (entry.value != null && entry.value != '')
+          entry.key: '${entry.value}',
+    };
+    final result = await _authorized<Object?>(
+      (token) => switch (method) {
+        'GET' => _rest.get(token, path, params),
+        'POST' => _rest.post(token, path, body),
+        'PATCH' => _rest.patch(token, path, body),
+        _ => throw ArgumentError.value(
+          method,
+          'method',
+          'Unsupported HTTP method',
+        ),
+      },
+    );
+    return _readJson(result);
+  }
+
+  Future<Json> _jsonObject(Future<String?> Function(String?) call) async =>
+      map(_readJson(await _authorized(call)));
+
+  Future<T> _authorized<T>(Future<T> Function(String?) operation) async {
+    final access = _access;
     try {
-      return await _send(method, path, body: body, query: query);
+      return await _call(
+        () => operation(access == null ? null : 'Bearer $access'),
+      );
     } on PosError catch (error) {
       if (error.status != 401 || _refresh == null || _closed) rethrow;
-      if (_access == token) {
-        await (_refreshing ??= _renew().whenComplete(() => _refreshing = null));
+      if (_access == access) {
+        await (_refreshing ??= _renew(
+          _refresh!,
+        ).whenComplete(() => _refreshing = null));
       }
-      return _send(method, path, body: body, query: query);
+      final renewed = _access;
+      return _call(() => operation(renewed == null ? null : 'Bearer $renewed'));
     }
   }
 
-  Future<void> _renew() async {
-    final result = map(
-      await _send(
-        'POST',
-        'auth/refresh/',
-        body: {'refresh': _refresh},
-        signedIn: false,
-      ),
-    );
-    _access = result['access'] as String?;
-    _refresh = (result['refresh'] as String?) ?? _refresh;
+  Future<void> _renew(String refresh) async {
+    final result = await _call(() => _rest.refresh(RefreshRequest(refresh)));
+    _access = result.access;
+    _refresh = result.refresh ?? refresh;
     if (_access == null) {
       throw const PosError('Sessiya tugadi. Qayta kiring.', status: 401);
     }
   }
 
-  Future<Object?> _send(
-    String method,
-    String path, {
-    Object? body,
-    Map<String, Object?> query = const {},
-    bool signedIn = true,
-  }) async {
+  Future<T> _call<T>(Future<T> Function() operation) async {
     if (_closed) throw const PosError('Sessiya tugadi.', status: 401);
-    final target = base.resolve(path);
-    if (!target.path.startsWith(base.path) || target.origin != base.origin) {
-      throw const PosError('API manzili noto‘g‘ri.');
-    }
-    final uri = target.replace(
-      queryParameters: query.isEmpty
-          ? null
-          : {
-              for (final entry in query.entries)
-                if (entry.value != null && entry.value != '')
-                  entry.key: '${entry.value}',
-            },
-    );
-    final request = http.Request(method, uri)..followRedirects = false;
-    request.headers['Accept'] = 'application/json';
-    if (signedIn && _access != null) {
-      request.headers['Authorization'] = 'Bearer $_access';
-    }
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.body = jsonEncode(body);
-    }
-
-    final http.Response response;
     try {
-      response = await _client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 15));
+      return await operation().timeout(_deadline);
     } on TimeoutException {
       throw const PosError('Server javob bermadi. Qayta urinib ko‘ring.');
-    } on http.ClientException {
-      throw const PosError('Server bilan aloqa yo‘q.');
-    }
-    Object? data;
-    try {
-      if (response.bodyBytes.isNotEmpty) {
-        data = jsonDecode(utf8.decode(response.bodyBytes));
-      }
     } on FormatException {
-      if (response.statusCode < 400) {
-        throw const PosError('Server javobi noto‘g‘ri.');
+      throw const PosError('Server javobi noto‘g‘ri.');
+    } on TypeError {
+      throw const PosError('Server javobi noto‘g‘ri.');
+    } on DioException catch (error) {
+      final response = error.response;
+      final status = response?.statusCode;
+      if (status != null && (status < 200 || status >= 300)) {
+        final body = response?.data;
+        final message = body is String
+            ? _errorText(body)
+            : _messages(body).join('\n').trim();
+        throw PosError(
+          status >= 500
+              ? 'Server xatosi ($status).'
+              : message.isEmpty
+              ? 'Xatolik ($status).'
+              : message,
+          status: status,
+        );
+      }
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          throw const PosError('Server javob bermadi. Qayta urinib ko‘ring.');
+        case DioExceptionType.cancel when _closed:
+          throw const PosError('Sessiya tugadi.', status: 401);
+        default:
+          if (error.error is FormatException) {
+            throw const PosError('Server javobi noto‘g‘ri.');
+          }
+          throw const PosError('Server bilan aloqa yo‘q.');
       }
     }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final status = response.statusCode;
-      throw PosError(
-        status >= 500
-            ? 'Server xatosi ($status).'
-            : (_messages(data).join('\n').trim().isEmpty
-                  ? 'Xatolik ($status).'
-                  : _messages(data).join('\n')),
-        status: status,
-      );
+  }
+
+  Object? _readJson(Object? body) {
+    if (body is! String) return body;
+    if (body.isEmpty) return null;
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      throw const PosError('Server javobi noto‘g‘ri.');
     }
-    return data;
+  }
+
+  String _errorText(String body) {
+    try {
+      return _messages(jsonDecode(body)).join('\n').trim();
+    } on FormatException {
+      return '';
+    }
   }
 
   Iterable<String> _messages(Object? value) sync* {
@@ -276,6 +343,6 @@ class PosApi {
   void close() {
     _closed = true;
     _access = _refresh = null;
-    _client.close();
+    _dio.close(force: true);
   }
 }

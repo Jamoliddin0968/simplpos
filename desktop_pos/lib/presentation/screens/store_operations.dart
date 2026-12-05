@@ -615,12 +615,10 @@ class _InventoryCountState extends State<_InventoryCount> {
       ),
       save: () async {
         final value = StoreOperations(widget.session)._decimal(actual, 3);
-        await widget.session.api.request(
-          'POST',
-          '${path}items/',
-          body: [
-            {'id': row['id'], 'actual_quantity': value},
-          ],
+        await widget.session.api.countInventory(
+          record['id'] as int,
+          row['id'] as int,
+          value,
         );
         return true;
       },

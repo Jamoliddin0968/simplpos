@@ -116,7 +116,7 @@ class Checkout extends ChangeNotifier {
     if (!quoting) return;
     _timer = Timer(const Duration(milliseconds: 250), () async {
       try {
-        final result = await api.post('sales/quote/', payload);
+        final result = await api.quoteSale(payload);
         if (_disposed || revision != _revision) return;
         quote = result;
         error = null;
@@ -165,10 +165,7 @@ class Checkout extends ChangeNotifier {
         jsonEncode({'payments': payments, 'due': dueDate}),
       ]);
       if (!stored) throw const PosError('Sotuvni qurilmaga saqlab bo‘lmadi.');
-      final sale = await api.post('sales/', {
-        ...body,
-        'idempotency_key': _attemptKey,
-      });
+      final sale = await api.sell({...body, 'idempotency_key': _attemptKey});
       _attemptKey = _attemptSignature = null;
       clear();
       await prefs.remove(_pendingKey);

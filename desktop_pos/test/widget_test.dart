@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/data/pos_api.dart';
@@ -16,11 +15,7 @@ import 'package:simplpos_cashier/app.dart';
 import 'package:simplpos_cashier/domain/slip.dart';
 import 'package:simplpos_cashier/data/slip_printer.dart';
 
-http.Response response(Object? value, [int status = 200]) => http.Response(
-  jsonEncode(value),
-  status,
-  headers: {'content-type': 'application/json; charset=UTF-8'},
-);
+import 'support/mock_adapter.dart';
 
 const user = {
   'id': 7,
@@ -45,10 +40,14 @@ void main() {
       (200, {'app': 'another-local-service', 'ready': true}, false),
       (503, {'app': 'simplpos-local', 'ready': false}, false),
     ]) {
-      final client = MockClient((request) async {
-        expect(request.url.toString(), 'http://127.0.0.1:8000/_simplpos/ready');
-        return response(payload, status);
-      });
+      final client = Dio()
+        ..httpClientAdapter = MockAdapter((request, _) async {
+          expect(
+            request.uri.toString(),
+            'http://127.0.0.1:8000/_simplpos/ready',
+          );
+          return jsonResponse(payload, status);
+        });
       addTearDown(client.close);
       expect(await isLocalServerReady(client), expected);
     }
@@ -100,21 +99,21 @@ void main() {
       var refreshes = 0;
       final api = PosApi(
         'https://example.com',
-        client: MockClient((request) async {
-          switch (request.url.path) {
+        adapter: MockAdapter((request, _) async {
+          switch (request.uri.path) {
             case '/api/v1/auth/login/':
-              return response({
+              return jsonResponse({
                 'access': 'old',
                 'refresh': 'refresh',
                 'user': user,
               });
             case '/api/v1/auth/refresh/':
               refreshes++;
-              return response({'access': 'new'});
+              return jsonResponse({'access': 'new'});
             default:
               return request.headers['Authorization'] == 'Bearer new'
-                  ? response({'name': 'Shop'})
-                  : response({'detail': 'Expired'}, 401);
+                  ? jsonResponse({'name': 'Shop'})
+                  : jsonResponse({'detail': 'Expired'}, 401);
           }
         }),
       );
@@ -129,6 +128,61 @@ void main() {
       ]);
       expect(refreshes, 1);
       api.close();
+    },
+  );
+
+  test(
+    'Retrofit preserves the API prefix, array body and failed redirect',
+    () async {
+      final api = PosApi(
+        'https://example.com/store/api/v1/',
+        adapter: MockAdapter((request, body) async {
+          expect(request.followRedirects, isFalse);
+          switch (request.uri.path) {
+            case '/store/api/v1/auth/login/':
+              expect(request.headers['Authorization'], isNull);
+              expect(jsonDecode(body), {
+                'username': 'cashier',
+                'password': 'secret',
+              });
+              return jsonResponse({'access': 'token', 'user': user});
+            case '/store/api/v1/inventories/3/items/':
+              expect(request.method, 'POST');
+              expect(request.headers['Authorization'], 'Bearer token');
+              expect(jsonDecode(body), [
+                {'id': 8, 'actual_quantity': '12.125'},
+              ]);
+              return jsonResponse({'results': []});
+            case '/store/api/v1/settings/':
+              return ResponseBody.fromString(
+                '',
+                302,
+                headers: {
+                  'location': ['https://example.net/'],
+                },
+              );
+            default:
+              throw StateError('Unexpected request: ${request.uri}');
+          }
+        }),
+      );
+      addTearDown(api.close);
+      await api.login('cashier', 'secret');
+      await api.countInventory(3, 8, '12.125');
+      await expectLater(
+        api.get('settings/'),
+        throwsA(isA<PosError>().having((error) => error.status, 'status', 302)),
+      );
+      await expectLater(
+        api.get('../settings/'),
+        throwsA(
+          isA<PosError>().having(
+            (error) => error.message,
+            'message',
+            'API manzili noto‘g‘ri.',
+          ),
+        ),
+      );
     },
   );
 
@@ -177,13 +231,13 @@ void main() {
         };
         final api = PosApi(
           'https://example.com',
-          client: MockClient((request) async {
-            final path = request.url.path;
+          adapter: MockAdapter((request, body) async {
+            final path = request.uri.path;
             if (path == '/api/v1/sales/quote/') {
-              final payload = map(jsonDecode(request.body));
+              final payload = map(jsonDecode(body));
               if (minor(payload['receipt_discount']) > 0 &&
                   payload['approver_pin'] != '1234') {
-                return response({'detail': 'Chegirma limitdan oshdi'}, 400);
+                return jsonResponse({'detail': 'Chegirma limitdan oshdi'}, 400);
               }
             }
             final result = switch (path) {
@@ -316,12 +370,12 @@ void main() {
               _ => throw StateError(path),
             };
             if (request.method == 'POST') {
-              requests[path] = map(jsonDecode(request.body));
+              requests[path] = map(jsonDecode(body));
             }
             if (path == '/api/v1/sales/' && request.method == 'POST') {
-              checkout = map(jsonDecode(request.body));
+              checkout = map(jsonDecode(body));
             }
-            return response(result, path == '/api/v1/sales/' ? 201 : 200);
+            return jsonResponse(result, path == '/api/v1/sales/' ? 201 : 200);
           }),
         );
         await tester.pumpWidget(
