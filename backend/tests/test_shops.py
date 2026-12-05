@@ -139,3 +139,13 @@ def test_login_is_rate_limited(multi):
     r = login("alfa_admin", "alfa12345")[1]
     assert r.status_code == 429
     assert "Urinishlar juda ko'p" in r.data["detail"]
+
+
+def test_platform_endpoints_work_without_shop(multi):
+    r = APIClient().post(
+        "/api/v1/demo-requests/",
+        {"name": "Ali", "phone": "+998901234567", "store": "Do'kon", "language": "uz", "consent": True},
+        format="json",
+    )
+    assert r.status_code == 201
+    assert APIClient().get("/api/v1/updates/windows-x64.json").status_code != 401

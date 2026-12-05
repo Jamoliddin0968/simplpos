@@ -130,8 +130,9 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_HEADERS = (*default_headers, "x-shop")
 
-# Ko'p do'konli rejim: har do'kon alohida PostgreSQL sxemasida (apps/shops). SQLite'da avtomatik o'chiq.
-MULTI_SHOP = env.bool("MULTI_SHOP", default=True)
+# Ko'p do'konli rejim (server/SaaS): har do'kon alohida PostgreSQL sxemasida (apps/shops).
+# Sukut bo'yicha o'chiq — bitta do'kon (masalan, Windows lokal o'rnatma). docker-compose.yml da yoqilgan.
+MULTI_SHOP = env.bool("MULTI_SHOP", default=False)
 
 # ---------------- Production (DEBUG=False) ----------------
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])

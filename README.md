@@ -46,7 +46,7 @@ yoki platforma panelida: `/admin/` → Do'konlar → Qo'shish. Egasi o'z do'koni
 - **Yangilashdan keyin** `migrate` o'rniga: `manage.py migrate_shops` (public + barcha do'konlar).
 - **Eski bazani o'tkazish** (ko'p do'kon rejimidan oldingi ma'lumotlar `public` da qolgan bo'lsa, masalan lokal baza):
   zaxira oling, keyin `manage.py adopt_public --code demo --owner-username admin` — mavjud ma'lumot `demo` do'koniga aylanadi.
-- SQLite'da yoki `MULTI_SHOP=False` bo'lsa tizim bitta do'kon sifatida ishlaydi (eski rejim).
+- Rejim `MULTI_SHOP` bilan yoqiladi (sukut: `False` — bitta do'kon, masalan Windows lokal o'rnatma; `docker-compose.yml` da `True`). SQLite'da doim bitta do'kon.
 
 Lokal sinov: `demo` do'koni — `backend/.env` dagi `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD`;
 `nur` do'koni — `nur_admin` / `DEMO_SHOP2_PASSWORD`. Platforma paneli `http://localhost:8000/admin/` (xuddi shu admin).

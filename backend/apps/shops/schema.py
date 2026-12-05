@@ -19,7 +19,7 @@ _SCHEMA_RE = re.compile(r"^shop_[a-z][a-z0-9_]{1,29}$")
 
 
 def is_enabled() -> bool:
-    return bool(getattr(settings, "MULTI_SHOP", True)) and connection.vendor == "postgresql"
+    return bool(getattr(settings, "MULTI_SHOP", False)) and connection.vendor == "postgresql"
 
 
 def schema_for(code: str) -> str:
