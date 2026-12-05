@@ -145,7 +145,9 @@ class SupplierReturnSerializer(serializers.ModelSerializer):
         read_only_fields = ["number", "status", "total_amount", "created_by", "completed_at"]
 
     def validate(self, attrs):
-        items = attrs.get("items") or []
+        items = attrs.get("items")
+        if items is None and self.partial:
+            return attrs
         if not items:
             raise serializers.ValidationError({"items": "Kamida bitta qator kerak."})
         for i in items:

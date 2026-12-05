@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -119,7 +120,7 @@ class MeSerializer(serializers.ModelSerializer):
         model = User
         fields = ["id", "username", "full_name", "phone", "role", "role_name", "is_superuser", "permissions", "max_discount_percent"]
 
-    def get_permissions(self, obj):
+    def get_permissions(self, obj) -> list[str]:
         return sorted(obj.permission_codes)
 
 
@@ -137,6 +138,7 @@ class LoginView(TokenObtainPairView):
 
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = MeSerializer
 
     def get(self, request):
         return Response(MeSerializer(request.user).data)
@@ -145,6 +147,13 @@ class MeView(APIView):
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        request=inline_serializer("ChangePasswordRequest", fields={
+            "old_password": serializers.CharField(write_only=True, trim_whitespace=False),
+            "new_password": serializers.CharField(write_only=True, trim_whitespace=False, min_length=6),
+        }),
+        responses=inline_serializer("ChangePasswordResult", fields={"ok": serializers.BooleanField()}),
+    )
     def post(self, request):
         old, new = request.data.get("old_password", ""), request.data.get("new_password", "")
         if not request.user.check_password(old):

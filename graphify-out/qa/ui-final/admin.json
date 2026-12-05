@@ -1,0 +1,83 @@
+[
+  {
+    "ids": [
+      3,
+      13,
+      14,
+      15,
+      16
+    ],
+    "label": "Виджеты панели ведут в четыре разных отфильтрованных реестра",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      17
+    ],
+    "label": "Ссылка Barchasi в панели ведёт к продажам",
+    "status": "failed",
+    "error": "page.waitForURL: Timeout 5400ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"load\"\n============================================================"
+  },
+  {
+    "ids": [
+      10
+    ],
+    "label": "Логотип в меню возвращает на панель",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      1,
+      4
+    ],
+    "label": "Поисковая строка справочника и общий ввод поиска отфильтровали акции",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      26,
+      27
+    ],
+    "label": "Из каталога открыть новый товар и историю существующего",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      24,
+      25
+    ],
+    "label": "Товар: сделать вторую упаковку основной и удалить прежнюю",
+    "status": "failed",
+    "error": "locator.click: Timeout 5400ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Asosiy qadoq', { exact: true }).first().locator('xpath=ancestor::div[contains(@class,\"ant-card-head\")][1]').locator('button:has([data-icon=\"delete\"])')\u001b[22m\n"
+  },
+  {
+    "ids": [
+      85,
+      86
+    ],
+    "label": "Аудит: ввод действия и типа объекта меняет параметры запроса",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      87,
+      88
+    ],
+    "label": "Роли: выбрать группу, снять отдельный флажок, сохранить точный набор",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      2
+    ],
+    "label": "Форма: Enter в поле запускает проверку и сохранение",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      78
+    ],
+    "label": "Кнопка списка закупок открывает новый черновик",
+    "status": "passed"
+  }
+]

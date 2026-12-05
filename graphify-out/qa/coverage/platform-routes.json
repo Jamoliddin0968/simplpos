@@ -1,0 +1,22 @@
+[
+  {
+    "path": "/api/v1/",
+    "status": 200,
+    "marker_found": true
+  },
+  {
+    "path": "/api/schema/",
+    "status": 200,
+    "marker_found": true
+  },
+  {
+    "path": "/api/docs/",
+    "status": 200,
+    "marker_found": true
+  },
+  {
+    "path": "/admin/login/?next=/admin/",
+    "status": 200,
+    "marker_found": true
+  }
+]

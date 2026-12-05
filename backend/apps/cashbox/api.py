@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
@@ -68,6 +70,7 @@ class CloseShiftSerializer(serializers.Serializer):
 
 
 class CashOperationSerializer(serializers.ModelSerializer):
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
     user_name = serializers.CharField(source="user.__str__", read_only=True)
 
     class Meta:

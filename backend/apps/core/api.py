@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
-from django.utils.dateparse import parse_date
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -28,6 +28,8 @@ class StoreSerializer(serializers.ModelSerializer):
 
 
 class StoreView(APIView):
+    serializer_class = StoreSerializer
+
     def get_permissions(self):
         return [IsAuthenticated()]
 
@@ -64,10 +66,36 @@ class AuditLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 # ---------------- Hisobotlar ----------------
 
 
+class ReportPeriodSerializer(serializers.Serializer):
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+
+
+class PeriodReportSerializer(serializers.Serializer):
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    rows = serializers.ListField(child=serializers.DictField())
+
+
+class ProfitReportSerializer(PeriodReportSerializer):
+    summary = serializers.DictField(child=serializers.FloatField())
+    expenses_by_category = serializers.ListField(child=serializers.DictField())
+
+
+class AbcReportSerializer(PeriodReportSerializer):
+    dead_stock = serializers.ListField(child=serializers.DictField())
+
+
 def _period(request, default_days=30):
-    today = timezone.localdate()
-    date_to = parse_date(request.query_params.get("date_to") or "") or today
-    date_from = parse_date(request.query_params.get("date_from") or "") or (date_to - timedelta(days=default_days - 1))
+    data = {key: request.query_params[key] for key in ("date_from", "date_to") if request.query_params.get(key)}
+    period = ReportPeriodSerializer(data=data)
+    period.is_valid(raise_exception=True)
+    date_to = period.validated_data.get("date_to") or timezone.localdate()
+    date_from = period.validated_data.get("date_from")
+    if date_from is None:
+        date_from = date_to - timedelta(days=min(default_days - 1, date_to.toordinal() - 1))
+    if date_from > date_to:
+        raise serializers.ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo'lmasligi kerak."})
     return date_from, date_to
 
 
@@ -132,6 +160,18 @@ class ReportView(APIView):
 class DashboardView(ReportView):
     perm = "report.sales"
 
+    @extend_schema(responses=inline_serializer("DashboardReport", fields={
+        "today": serializers.DictField(),
+        "month": serializers.DictField(),
+        "today_gross_profit": serializers.FloatField(required=False),
+        "debtors_total": serializers.FloatField(),
+        "debtors_count": serializers.IntegerField(),
+        "overdue_count": serializers.IntegerField(),
+        "low_stock_count": serializers.IntegerField(),
+        "expiring_count": serializers.IntegerField(),
+        "open_shifts": serializers.ListField(child=serializers.DictField()),
+        "chart": serializers.ListField(child=serializers.DictField()),
+    }))
     def get(self, request):
         from apps.cashbox.models import Shift
         from apps.catalog.models import Product
@@ -186,6 +226,7 @@ class ProfitReportView(ReportView):
 
     perm = "report.profit"
 
+    @extend_schema(parameters=[ReportPeriodSerializer], responses=ProfitReportSerializer)
     def get(self, request):
         from apps.cashbox.models import Expense
         from apps.inventory.models import Inventory, WriteOff
@@ -237,6 +278,7 @@ class ProfitReportView(ReportView):
 class CashierReportView(ReportView):
     perm = "report.cashier"
 
+    @extend_schema(parameters=[ReportPeriodSerializer], responses=PeriodReportSerializer)
     def get(self, request):
         from apps.sales.models import Sale, SaleReturn
 
@@ -272,6 +314,7 @@ class AbcReportView(ReportView):
 
     perm = "report.sales"
 
+    @extend_schema(parameters=[ReportPeriodSerializer], responses=AbcReportSerializer)
     def get(self, request):
         from apps.catalog.models import Product
 
@@ -303,6 +346,13 @@ class AbcReportView(ReportView):
 class StockReportView(ReportView):
     perm = "report.stock"
 
+    @extend_schema(responses=inline_serializer("StockReport", fields={
+        "total_value": serializers.FloatField(),
+        "products_in_stock": serializers.IntegerField(),
+        "by_category": serializers.ListField(child=serializers.DictField()),
+        "low_stock": serializers.ListField(child=serializers.DictField()),
+        "expiring": serializers.ListField(child=serializers.DictField()),
+    }))
     def get(self, request):
         from apps.catalog.models import Product
         from apps.inventory.models import Batch

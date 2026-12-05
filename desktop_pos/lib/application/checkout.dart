@@ -1,0 +1,178 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:simplpos_cashier/core/values.dart';
+import 'package:simplpos_cashier/data/pos_api.dart';
+import 'package:simplpos_cashier/domain/cart_line.dart';
+
+class Checkout extends ChangeNotifier {
+  Checkout(this.api, this.prefs, this.shiftId, int userId)
+    : key = 'cart:${api.base}:$shiftId:$userId' {
+    try {
+      final data = map(jsonDecode(prefs.getString(key) ?? '{}'));
+      lines.addAll(rows(data['lines']).map(CartLine.new));
+      customer = data['customer'] == null ? null : map(data['customer']);
+      receiptDiscount = minor(data['discount']);
+    } on FormatException {
+      unawaited(prefs.remove(key));
+    }
+    if (lines.isNotEmpty) refresh();
+  }
+
+  final PosApi api;
+  final SharedPreferences prefs;
+  final int shiftId;
+  final String key;
+  final List<CartLine> lines = [];
+  Json? customer;
+  Json? approver;
+  Json? quote;
+  String? error;
+  bool quoting = false;
+  bool saving = false;
+  int receiptDiscount = 0;
+  Timer? _timer;
+  int _revision = 0;
+  bool _disposed = false;
+  String? _attemptKey;
+  String? _attemptSignature;
+  String get _pendingKey => 'checkout:$key';
+
+  bool get needsApproval =>
+      error?.startsWith('Chegirma limitdan oshdi') == true;
+  int get total => minor(quote?['total']);
+
+  Json get payload => {
+    'items': lines.map((line) => line.payload).toList(),
+    'customer_id': customer?['id'],
+    'receipt_discount': decimal(receiptDiscount),
+    ...?approver,
+  };
+
+  void add(Json item) {
+    final line = CartLine(item);
+    final index = lines.indexWhere(
+      (existing) =>
+          !line.weighted &&
+          !existing.weighted &&
+          existing.packageId == line.packageId,
+    );
+    if (index < 0) {
+      lines.add(line);
+    } else {
+      final existing = lines[index];
+      existing.count = ((existing.count + line.count) * 1000).round() / 1000;
+    }
+    changed();
+  }
+
+  void clear() {
+    lines.clear();
+    customer = approver = null;
+    receiptDiscount = 0;
+    changed();
+  }
+
+  void changed() {
+    if (lines.isEmpty && customer == null && receiptDiscount == 0) {
+      unawaited(prefs.remove(key));
+    } else {
+      unawaited(
+        prefs.setString(
+          key,
+          jsonEncode({
+            'lines': lines.map((line) => line.saved).toList(),
+            'customer': customer,
+            'discount': decimal(receiptDiscount),
+          }),
+        ),
+      );
+    }
+    refresh();
+  }
+
+  void refresh() {
+    if (_disposed) return;
+    final revision = ++_revision;
+    _timer?.cancel();
+    quoting = lines.isNotEmpty;
+    error = null;
+    if (!quoting) quote = null;
+    notifyListeners();
+    if (!quoting) return;
+    _timer = Timer(const Duration(milliseconds: 250), () async {
+      try {
+        final result = await api.post('sales/quote/', payload);
+        if (_disposed || revision != _revision) return;
+        quote = result;
+        error = null;
+      } on PosError catch (e) {
+        if (_disposed || revision != _revision) return;
+        quote = null;
+        error = e.message;
+        if (e.message.contains('Tasdiqlovchi login yoki PIN')) approver = null;
+      } finally {
+        if (!_disposed && revision == _revision) {
+          quoting = false;
+          notifyListeners();
+        }
+      }
+    });
+  }
+
+  Future<Json> sell(List<Json> payments, String? dueDate) async {
+    if (saving) throw const PosError('Sotuv yuborilmoqda.');
+    final body = {
+      ...payload,
+      'shift_id': shiftId,
+      'payments': payments,
+      'debt_due_date': ?dueDate,
+    };
+    final signature = sha256
+        .convert(utf8.encode(jsonEncode({...body}..remove('approver_pin'))))
+        .toString();
+    final persisted = prefs.getStringList(_pendingKey);
+    if (_attemptKey == null && persisted?.length == 2) {
+      _attemptKey = persisted![0];
+      _attemptSignature = persisted[1];
+    }
+    if (_attemptSignature != null && _attemptSignature != signature) {
+      throw const PosError(
+        'Oldingi sotuv natijasi noma’lum. Avval o‘sha ma’lumotlar bilan qayta yuboring.',
+      );
+    }
+    _attemptKey ??= checkoutKey();
+    _attemptSignature = signature;
+    saving = true;
+    try {
+      await prefs.setStringList(_pendingKey, [_attemptKey!, signature]);
+      final sale = await api.post('sales/', {
+        ...body,
+        'idempotency_key': _attemptKey,
+      });
+      _attemptKey = _attemptSignature = null;
+      clear();
+      await prefs.remove(_pendingKey);
+      return sale;
+    } on PosError catch (error) {
+      if ({400, 403, 404, 422}.contains(error.status)) {
+        _attemptKey = _attemptSignature = null;
+        await prefs.remove(_pendingKey);
+      }
+      rethrow;
+    } finally {
+      saving = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _disposed = true;
+    super.dispose();
+  }
+}

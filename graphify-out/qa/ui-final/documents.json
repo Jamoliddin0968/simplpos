@@ -1,0 +1,87 @@
+[
+  {
+    "ids": [
+      67,
+      64,
+      65,
+      66,
+      68
+    ],
+    "label": "Из карточки продажи открыть товар и покупателя, оформить возврат и вернуться к чеку из списка возвратов",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      70,
+      71,
+      72
+    ],
+    "label": "Инвентаризация: поиск товара, ввод и отмена несохранённого количества",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      73,
+      74,
+      75,
+      76,
+      77
+    ],
+    "label": "Списание: добавить и убрать строку, изменить черновик, отменить документ",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      79,
+      80,
+      81,
+      82,
+      83
+    ],
+    "label": "Возврат поставщику: добавить и убрать строку, изменить черновик, отменить",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      62,
+      63
+    ],
+    "label": "В акции добавить и удалить строку товара без создания пустой акции",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      18,
+      69
+    ],
+    "label": "Фильтры кассовых операций по ID смены и партий по остатку передают параметры",
+    "status": "failed",
+    "error": "locator.click: Timeout 5400ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('main .ant-select').filter({ has: getByText('Qoldiq', { exact: true }) }).first().locator('.ant-select-selector')\u001b[22m\n"
+  },
+  {
+    "ids": [
+      58,
+      59
+    ],
+    "label": "ABC: число дней меняет запрос, ссылка из списка залежавшихся открывает товар",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      60,
+      61
+    ],
+    "label": "Остатки: ссылки из вкладок низкого остатка и истекающего срока",
+    "status": "passed"
+  },
+  {
+    "ids": [
+      30,
+      32,
+      33
+    ],
+    "label": "Платёж из списка покупателей и переход из выписки к продаже",
+    "status": "failed",
+    "error": "locator.click: Timeout 5400ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('row').filter({ hasText: 'QA documents 255793' }).first().getByRole('button', { name: /To.lov/ })\u001b[22m\n"
+  }
+]

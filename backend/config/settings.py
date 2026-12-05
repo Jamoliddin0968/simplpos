@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -10,7 +11,7 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
     CORS_ALLOWED_ORIGINS=(list, ["http://localhost:5173", "http://127.0.0.1:5173"]),
 )
-environ.Env.read_env(BASE_DIR / ".env")
+environ.Env.read_env(Path(os.environ.get("SIMPLPOS_ENV_FILE", BASE_DIR / ".env")))
 
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")

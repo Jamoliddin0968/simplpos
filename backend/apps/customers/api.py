@@ -152,7 +152,8 @@ class CustomerViewSet(viewsets.ModelViewSet):
         from apps.sales.api import SaleListSerializer
         from apps.sales.models import Sale
 
-        qs = Sale.objects.filter(customer_id=pk, status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount")).order_by("debt_due_date", "id")
+        customer = self.get_object()
+        qs = Sale.objects.filter(customer=customer, status="completed", debt_amount__gt=F("debt_paid_amount")).order_by("debt_due_date", "id")
         return Response(SaleListSerializer(qs.select_related("cashier", "customer", "shift__cash_register"), many=True).data)
 
 

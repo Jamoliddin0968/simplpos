@@ -1,0 +1,17 @@
+<service>
+  <id>SimplPOSLocalApi</id>
+  <name>SimplPOS Local API</name>
+  <description>Local Django API and web administration for SimplPOS</description>
+  <executable>%BASE%\python\python.exe</executable>
+  <arguments>-u -m config.windows_pilot</arguments>
+  <workingdirectory>%BASE%\server</workingdirectory>
+  <env name="SIMPLPOS_ENV_FILE" value="%ProgramData%\SimplPOS\server.env" />
+  <env name="SIMPLPOS_LOG_FILE" value="%ProgramData%\SimplPOS\logs\server.log" />
+  <logpath>%ProgramData%\SimplPOS\logs</logpath>
+  <log mode="roll" />
+  <depend>SimplPOSLocalDatabase</depend>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="15 sec" />
+  <onfailure action="restart" delay="60 sec" />
+  <onfailure action="none" />
+</service>

@@ -1,0 +1,26 @@
+name: simplpos_cashier
+description: SimplPOS cashier for Windows and macOS.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.12.1
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.4.3
+  http: ^1.6.0
+  crypto: ^3.0.8
+  shared_preferences: ^2.5.6
+  pdf: ^3.13.1
+  printing: ^5.14.3
+# image 4.11.0's PNG decoder requires an archive API absent in this lock.
+dependency_overrides:
+  image: 4.10.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/Roboto-Regular.ttf

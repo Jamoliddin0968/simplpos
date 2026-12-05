@@ -1,0 +1,1400 @@
+{
+  "steps": [
+    {
+      "title": "login and rejected credentials",
+      "outcome": "passed"
+    },
+    {
+      "title": "POS shift opened and barcode scanned",
+      "outcome": "passed"
+    },
+    {
+      "title": "Cash checkout and receipt",
+      "outcome": "passed"
+    },
+    {
+      "title": "Return sold product via POS",
+      "outcome": "passed"
+    },
+    {
+      "title": "X report",
+      "outcome": "passed"
+    },
+    {
+      "title": "Close shift with cash count and Z report",
+      "outcome": "passed"
+    },
+    {
+      "title": "Create customer and verify row",
+      "outcome": "passed"
+    },
+    {
+      "title": "Cashier role routes to POS and rejects admin screen",
+      "outcome": "passed"
+    },
+    {
+      "title": "Mobile dashboard and POS navigation",
+      "outcome": "passed"
+    }
+  ],
+  "errors": [],
+  "warnings": [
+    {
+      "phase": "login",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "login",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "login",
+      "message": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "Cash checkout and receipt",
+      "message": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "phase": "route /",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/products",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/products",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/categories",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/categories",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/units",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/units",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/price-types",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/price-types",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /catalog/scale-formats",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /catalog/scale-formats",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /stock/batches",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /stock/batches",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /stock/movements",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /stock/movements",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /stock/inventories",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /stock/inventories",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /stock/write-offs",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /stock/write-offs",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /supply/suppliers",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /supply/suppliers",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /supply/purchases",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /supply/purchases",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /supply/payments",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /supply/payments",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /supply/returns",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /supply/returns",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /customers/list",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /customers/list",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /customers/payments",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /customers/payments",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /sales/list",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /sales/list",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /sales/returns",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /sales/returns",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /sales/promotions",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /sales/promotions",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/shifts",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/shifts",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/expenses",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/expenses",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/operations",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/operations",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/registers",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/registers",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /cash/payment-methods",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /cash/payment-methods",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /reports/profit",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /reports/profit",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /reports/cashiers",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /reports/cashiers",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /reports/abc",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /reports/abc",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /reports/stock",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /reports/stock",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /system/users",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /system/users",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /system/roles",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /system/roles",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /system/settings",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /system/settings",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "route /system/audit",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "route /system/audit",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    },
+    {
+      "phase": "Create customer and verify row",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition."
+    },
+    {
+      "phase": "Create customer and verify row",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath."
+    }
+  ],
+  "responses": [
+    {
+      "phase": "login",
+      "method": "POST",
+      "path": "/api/v1/auth/login/",
+      "status": 401,
+      "error": "{\"detail\":\"No active account found with the given credentials\"}"
+    },
+    {
+      "phase": "login",
+      "method": "POST",
+      "path": "/api/v1/auth/login/",
+      "status": 200
+    },
+    {
+      "phase": "login",
+      "method": "GET",
+      "path": "/api/v1/reports/dashboard/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/cash-registers/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/shifts/current/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "POST",
+      "path": "/api/v1/shifts/open/",
+      "status": 201
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/shifts/current/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/payment-methods/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/settings/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "GET",
+      "path": "/api/v1/products/scan/",
+      "status": 200
+    },
+    {
+      "phase": "POS shift opened and barcode scanned",
+      "method": "POST",
+      "path": "/api/v1/sales/quote/",
+      "status": 200
+    },
+    {
+      "phase": "Cash checkout and receipt",
+      "method": "POST",
+      "path": "/api/v1/sales/",
+      "status": 200
+    },
+    {
+      "phase": "Return sold product via POS",
+      "method": "GET",
+      "path": "/api/v1/sales/find/",
+      "status": 200
+    },
+    {
+      "phase": "Return sold product via POS",
+      "method": "POST",
+      "path": "/api/v1/sales/1/return/",
+      "status": 201
+    },
+    {
+      "phase": "X report",
+      "method": "GET",
+      "path": "/api/v1/shifts/1/report/",
+      "status": 200
+    },
+    {
+      "phase": "Close shift with cash count and Z report",
+      "method": "GET",
+      "path": "/api/v1/shifts/1/report/",
+      "status": 200
+    },
+    {
+      "phase": "Close shift with cash count and Z report",
+      "method": "POST",
+      "path": "/api/v1/shifts/1/close/",
+      "status": 200
+    },
+    {
+      "phase": "route /",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /",
+      "method": "GET",
+      "path": "/api/v1/reports/dashboard/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products",
+      "method": "GET",
+      "path": "/api/v1/categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products",
+      "method": "GET",
+      "path": "/api/v1/products/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "method": "GET",
+      "path": "/api/v1/categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "method": "GET",
+      "path": "/api/v1/units/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/products/new",
+      "method": "GET",
+      "path": "/api/v1/price-types/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/categories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/categories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/categories",
+      "method": "GET",
+      "path": "/api/v1/categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/units",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/units",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/units",
+      "method": "GET",
+      "path": "/api/v1/units/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/price-types",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/price-types",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/price-types",
+      "method": "GET",
+      "path": "/api/v1/price-types/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/scale-formats",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/scale-formats",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /catalog/scale-formats",
+      "method": "GET",
+      "path": "/api/v1/scale-formats/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/batches",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/batches",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/batches",
+      "method": "GET",
+      "path": "/api/v1/batches/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/batches",
+      "method": "GET",
+      "path": "/api/v1/products/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/movements",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/movements",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/movements",
+      "method": "GET",
+      "path": "/api/v1/stock-movements/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/movements",
+      "method": "GET",
+      "path": "/api/v1/products/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/inventories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/inventories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/inventories",
+      "method": "GET",
+      "path": "/api/v1/inventories/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/write-offs",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/write-offs",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /stock/write-offs",
+      "method": "GET",
+      "path": "/api/v1/write-offs/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/suppliers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/suppliers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/suppliers",
+      "method": "GET",
+      "path": "/api/v1/suppliers/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases",
+      "method": "GET",
+      "path": "/api/v1/suppliers/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases",
+      "method": "GET",
+      "path": "/api/v1/purchases/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "method": "GET",
+      "path": "/api/v1/suppliers/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/purchases/new",
+      "method": "GET",
+      "path": "/api/v1/products/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/payments",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/payments",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/payments",
+      "method": "GET",
+      "path": "/api/v1/suppliers/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/payments",
+      "method": "GET",
+      "path": "/api/v1/supplier-payments/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/returns",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/returns",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/returns",
+      "method": "GET",
+      "path": "/api/v1/suppliers/",
+      "status": 200
+    },
+    {
+      "phase": "route /supply/returns",
+      "method": "GET",
+      "path": "/api/v1/supplier-returns/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/list",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/list",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/list",
+      "method": "GET",
+      "path": "/api/v1/price-types/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/list",
+      "method": "GET",
+      "path": "/api/v1/customers/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/payments",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/payments",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/payments",
+      "method": "GET",
+      "path": "/api/v1/customer-payments/",
+      "status": 200
+    },
+    {
+      "phase": "route /customers/payments",
+      "method": "GET",
+      "path": "/api/v1/customers/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/list",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/list",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/list",
+      "method": "GET",
+      "path": "/api/v1/users/cashiers/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/list",
+      "method": "GET",
+      "path": "/api/v1/customers/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/list",
+      "method": "GET",
+      "path": "/api/v1/sales/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/returns",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/returns",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/returns",
+      "method": "GET",
+      "path": "/api/v1/users/cashiers/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/returns",
+      "method": "GET",
+      "path": "/api/v1/sale-returns/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/promotions",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/promotions",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /sales/promotions",
+      "method": "GET",
+      "path": "/api/v1/promotions/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/shifts",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/shifts",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/shifts",
+      "method": "GET",
+      "path": "/api/v1/cash-registers/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/shifts",
+      "method": "GET",
+      "path": "/api/v1/shifts/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expenses",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expenses",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expenses",
+      "method": "GET",
+      "path": "/api/v1/expenses/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expenses",
+      "method": "GET",
+      "path": "/api/v1/expense-categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "method": "GET",
+      "path": "/api/v1/expense-categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/expense-categories",
+      "method": "GET",
+      "path": "/api/v1/expense-categories/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/operations",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/operations",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/operations",
+      "method": "GET",
+      "path": "/api/v1/cash-operations/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/registers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/registers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/registers",
+      "method": "GET",
+      "path": "/api/v1/cash-registers/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/payment-methods",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/payment-methods",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /cash/payment-methods",
+      "method": "GET",
+      "path": "/api/v1/payment-methods/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/profit",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/profit",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/profit",
+      "method": "GET",
+      "path": "/api/v1/reports/profit/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/cashiers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/cashiers",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/cashiers",
+      "method": "GET",
+      "path": "/api/v1/reports/cashiers/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/abc",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/abc",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/abc",
+      "method": "GET",
+      "path": "/api/v1/reports/abc/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/stock",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/stock",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /reports/stock",
+      "method": "GET",
+      "path": "/api/v1/reports/stock/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/users",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/users",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/users",
+      "method": "GET",
+      "path": "/api/v1/users/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/users",
+      "method": "GET",
+      "path": "/api/v1/roles/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/roles",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/roles",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/roles",
+      "method": "GET",
+      "path": "/api/v1/roles/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/settings",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/settings",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/settings",
+      "method": "GET",
+      "path": "/api/v1/settings/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/audit",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/audit",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/audit",
+      "method": "GET",
+      "path": "/api/v1/users/",
+      "status": 200
+    },
+    {
+      "phase": "route /system/audit",
+      "method": "GET",
+      "path": "/api/v1/audit-logs/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/auth/me/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/price-types/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/customers/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "POST",
+      "path": "/api/v1/customers/",
+      "status": 201
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/price-types/",
+      "status": 200
+    },
+    {
+      "phase": "Create customer and verify row",
+      "method": "GET",
+      "path": "/api/v1/customers/",
+      "status": 200
+    }
+  ],
+  "routes": [
+    {
+      "path": "/",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/products",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/products/new",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/categories",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/units",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/price-types",
+      "outcome": "passed"
+    },
+    {
+      "path": "/catalog/scale-formats",
+      "outcome": "passed"
+    },
+    {
+      "path": "/stock/batches",
+      "outcome": "passed"
+    },
+    {
+      "path": "/stock/movements",
+      "outcome": "passed"
+    },
+    {
+      "path": "/stock/inventories",
+      "outcome": "passed"
+    },
+    {
+      "path": "/stock/write-offs",
+      "outcome": "passed"
+    },
+    {
+      "path": "/supply/suppliers",
+      "outcome": "passed"
+    },
+    {
+      "path": "/supply/purchases",
+      "outcome": "passed"
+    },
+    {
+      "path": "/supply/purchases/new",
+      "outcome": "passed"
+    },
+    {
+      "path": "/supply/payments",
+      "outcome": "passed"
+    },
+    {
+      "path": "/supply/returns",
+      "outcome": "passed"
+    },
+    {
+      "path": "/customers/list",
+      "outcome": "passed"
+    },
+    {
+      "path": "/customers/payments",
+      "outcome": "passed"
+    },
+    {
+      "path": "/sales/list",
+      "outcome": "passed"
+    },
+    {
+      "path": "/sales/returns",
+      "outcome": "passed"
+    },
+    {
+      "path": "/sales/promotions",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/shifts",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/expenses",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/expense-categories",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/operations",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/registers",
+      "outcome": "passed"
+    },
+    {
+      "path": "/cash/payment-methods",
+      "outcome": "passed"
+    },
+    {
+      "path": "/reports/profit",
+      "outcome": "passed"
+    },
+    {
+      "path": "/reports/cashiers",
+      "outcome": "passed"
+    },
+    {
+      "path": "/reports/abc",
+      "outcome": "passed"
+    },
+    {
+      "path": "/reports/stock",
+      "outcome": "passed"
+    },
+    {
+      "path": "/system/users",
+      "outcome": "passed"
+    },
+    {
+      "path": "/system/roles",
+      "outcome": "passed"
+    },
+    {
+      "path": "/system/settings",
+      "outcome": "passed"
+    },
+    {
+      "path": "/system/audit",
+      "outcome": "passed"
+    }
+  ]
+}
