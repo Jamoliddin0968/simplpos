@@ -138,3 +138,14 @@ class AuditLog(CreatedModel):
 
     def __str__(self):
         return f"{self.action} {self.entity_type}#{self.entity_id}"
+
+
+class DemoRequest(models.Model):
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=13)
+    store = models.CharField(max_length=120, blank=True)
+    language = models.CharField(max_length=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)

@@ -26,3 +26,5 @@ Thumbs.db
 
 # Windows pilot build artifacts
 /deploy/windows/out/
+
+/website/dist/

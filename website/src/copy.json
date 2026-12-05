@@ -1,0 +1,378 @@
+{
+  "ru": {
+    "title": "SimplPOS — касса и складской учёт для магазинов Узбекистана",
+    "description": "Касса, товарные остатки, смены и продажи в долг. Посмотрите, как SimplPOS работает на примере вашего магазина.",
+    "skip": "К содержанию",
+    "nav": [
+      "Возможности",
+      "Подключение",
+      "Тарифы",
+      "Вопросы"
+    ],
+    "menu": "Меню",
+    "demo": "Записаться на демо",
+    "region": "Для розницы Узбекистана",
+    "hero": [
+      "Ваш магазин.",
+      "Всё под контролем."
+    ],
+    "intro": "Проводите продажи, следите за остатками и учитывайте nasiya. Касса и отчёты владельца работают с одними данными.",
+    "proof": "Касса для Windows и macOS · Веб кабинет владельца",
+    "preview": "Пример отчёта",
+    "dashboard": "Обзор магазина",
+    "today": "Сегодня",
+    "sales": "Продажи",
+    "checks": "Чеки",
+    "average": "Средний чек",
+    "chart": "Продажи за смену",
+    "activity": "Последние операции",
+    "rows": [
+      "Продажа №148",
+      "Утренний приход",
+      "Оплата долга"
+    ],
+    "feature_title": "Всё, что нужно в течение смены",
+    "features": [
+      [
+        "Касса",
+        "От штрихкода до закрытия смены",
+        "Сканируйте товары, принимайте смешанную оплату, оформляйте возвраты и сверяйте смену по отчёту.",
+        [
+          "Штрихкоды и весовые товары",
+          "Возвраты по чеку",
+          "Отчёты по сменам"
+        ],
+        [
+          "Корзина",
+          "Молоко 1 л",
+          "Хлеб",
+          "Яблоки 1,25 кг",
+          "К оплате",
+          "38 750"
+        ]
+      ],
+      [
+        "Склад",
+        "Знайте, что есть в магазине",
+        "Ведите поставки, инвентаризации и списания. Проверяйте количество товара перед следующим заказом.",
+        [
+          "Поставки и возвраты поставщикам",
+          "Инвентаризация",
+          "Остатки и списания"
+        ],
+        [
+          "Остатки",
+          "Молоко 1 л",
+          "Хлеб",
+          "Яблоки",
+          "Позиций в примере",
+          "3"
+        ]
+      ],
+      [
+        "Долги",
+        "Ведите nasiya по клиентам",
+        "Записывайте неоплаченный остаток на покупателя и отмечайте частичные погашения.",
+        [
+          "История долгов",
+          "Частичная оплата",
+          "Остаток по каждому клиенту"
+        ],
+        [
+          "История долга",
+          "Покупка №140",
+          "Погашение",
+          "Покупка №146",
+          "Остаток долга",
+          "89 500"
+        ]
+      ],
+      [
+        "Отчёты",
+        "Проверяйте продажи из кабинета",
+        "Смотрите выручку, средний чек, прибыль и отчёты по кассирам, чтобы понимать, как прошла смена.",
+        [
+          "Выручка и прибыль",
+          "Отчёты по кассирам",
+          "Контроль товарных остатков"
+        ],
+        [
+          "Отчёт по смене",
+          "Наличные",
+          "Карта",
+          "Возвраты",
+          "Выручка",
+          "4 286 500"
+        ]
+      ]
+    ],
+    "example": "Демонстрационные данные",
+    "tagline": "У кассира под рукой всё для продажи. У владельца есть данные для решений.",
+    "start": "Подключение",
+    "start_title": "От каталога до первой смены",
+    "steps": [
+      [
+        "Покажем программу",
+        "На демо пройдём продажу, возврат и закрытие смены на примере вашего магазина."
+      ],
+      [
+        "Подготовим рабочее место",
+        "Перенесём каталог из одного подготовленного файла и настроим совместимый принтер и сканер."
+      ],
+      [
+        "Обучим кассира",
+        "Вместе откроем смену, проведём пробные операции и проверим итоговый отчёт."
+      ]
+    ],
+    "photo_alt": "Кассир сканирует продукты за кассой небольшого магазина",
+    "pricing": "Тарифы",
+    "price_title": "Одна подписка на магазин",
+    "monthly": "За месяц",
+    "yearly": "За год",
+    "period_month": "сум / месяц",
+    "period_year": "сум / год",
+    "price_note": "12 месяцев по цене 11 при оплате за год",
+    "plan": [
+      "1 магазин · 1 касса",
+      "Касса, склад, долги и отчёты",
+      "Удалённая поддержка"
+    ],
+    "setup": "Удалённое подключение",
+    "setup_desc": "Перенос каталога, настройка оборудования и обучение.",
+    "extra": "Дополнительная касса",
+    "extra_desc": "Ещё одно рабочее место в том же магазине.",
+    "extras": "Оборудование, выезд и услуги фискального провайдера согласуем отдельно.",
+    "faq_intro": "Что обычно спрашивают перед подключением",
+    "faq": [
+      [
+        "Можно использовать свой компьютер и принтер?",
+        "Да. Приложение кассира доступно для Windows и macOS. Проверим совместимость принтера и сканера перед подключением."
+      ],
+      [
+        "Поможете перенести товары из Excel?",
+        "В стандартное внедрение входит перенос каталога из одного подготовленного файла. Формат и состав данных согласуем на демо."
+      ],
+      [
+        "Можно учитывать продажи в долг?",
+        "Да. Привяжите покупателя к продаже, зафиксируйте неоплаченный остаток и регистрируйте погашения."
+      ],
+      [
+        "Что произойдёт при отключении интернета?",
+        "Кассе нужен доступ к серверу. Если связь с сервером прервётся, оформление продаж через него станет недоступно. На демо обсудим вариант подключения для вашей точки."
+      ],
+      [
+        "Как подключается фискальная касса?",
+        "Перед запуском подбираем схему работы с зарегистрированной онлайн кассой или виртуальной кассой и проверяем её на вашей точке."
+      ],
+      [
+        "Можно подключить ещё одного кассира?",
+        "Да. Сотрудникам можно назначать роли. Дополнительное кассовое рабочее место в том же магазине стоит 79 000 сум в месяц."
+      ]
+    ],
+    "final_title": "Посмотрите, как SimplPOS подойдёт вашему магазину",
+    "final_desc": "Оставьте номер телефона, чтобы договориться о демонстрации.",
+    "name": "Ваше имя",
+    "phone": "Телефон",
+    "store": "Название магазина (необязательно)",
+    "consent": "Разрешаю использовать эти данные, чтобы связаться со мной по заявке.",
+    "submit": "Отправить заявку",
+    "sent": "Заявка получена. Мы свяжемся с вами по указанному номеру.",
+    "error": "Проверьте имя, номер в формате +998 90 123 45 67, название магазина и согласие на связь.",
+    "privacy": "Обработка заявки",
+    "privacy_text": "Имя, телефон и название магазина сохраняются в SimplPOS. Доступ к заявкам есть у уполномоченных сотрудников. Эти данные нужны, чтобы связаться с вами и организовать демо.",
+    "unavailable": "Не удалось отправить заявку. Попробуйте ещё раз.",
+    "sending": "Отправляем заявку…",
+    "limited": "Слишком много заявок. Попробуйте позже.",
+    "nameRequired": "Укажите ваше имя.",
+    "phoneInvalid": "Введите номер в формате +998 90 123 45 67.",
+    "consentRequired": "Подтвердите согласие на связь по заявке."
+  },
+  "uz": {
+    "title": "SimplPOS — O‘zbekiston do‘konlari uchun kassa va ombor hisobi",
+    "description": "Kassa, tovar qoldiqlari, smenalar va nasiya savdosi. SimplPOS qanday ishlashini do‘koningiz misolida ko‘ring.",
+    "skip": "Asosiy mazmunga o‘tish",
+    "nav": [
+      "Imkoniyatlar",
+      "Ulash",
+      "Tariflar",
+      "Savollar"
+    ],
+    "menu": "Menyu",
+    "demo": "Demoga yozilish",
+    "region": "O‘zbekistondagi chakana savdo uchun",
+    "hero": [
+      "Do‘koningiz.",
+      "Hammasi nazoratda."
+    ],
+    "intro": "Savdo qiling, qoldiqlarni kuzating va nasiyani hisobga oling. Kassa va egasining hisobotlari bir xil ma’lumotlarga tayanadi.",
+    "proof": "Windows va macOS uchun kassa · Do‘kon egasi uchun veb kabinet",
+    "preview": "Hisobot namunasi",
+    "dashboard": "Do‘kon sharhi",
+    "today": "Bugun",
+    "sales": "Savdo",
+    "checks": "Cheklar",
+    "average": "O‘rtacha chek",
+    "chart": "Smena davomidagi savdo",
+    "activity": "So‘nggi amallar",
+    "rows": [
+      "Savdo №148",
+      "Ertalabki kirim",
+      "Qarz to‘lovi"
+    ],
+    "feature_title": "Smena davomida kerak bo‘ladigan hamma narsa",
+    "features": [
+      [
+        "Kassa",
+        "Shtrixkoddan smena yopilishigacha",
+        "Tovarlarni skanerlang, aralash to‘lovni qabul qiling, qaytarishni rasmiylashtiring va smena hisobotini tekshiring.",
+        [
+          "Shtrixkod va vaznli tovarlar",
+          "Chek bo‘yicha qaytarish",
+          "Smena hisobotlari"
+        ],
+        [
+          "Savat",
+          "Sut 1 l",
+          "Non",
+          "Olma 1,25 kg",
+          "Jami",
+          "38 750"
+        ]
+      ],
+      [
+        "Ombor",
+        "Do‘konda nima borligini biling",
+        "Kirim, inventarizatsiya va hisobdan chiqarishni yuriting. Buyurtma berishdan oldin qoldiqni tekshiring.",
+        [
+          "Kirim va yetkazib beruvchiga qaytarish",
+          "Inventarizatsiya",
+          "Qoldiq va hisobdan chiqarish"
+        ],
+        [
+          "Qoldiqlar",
+          "Sut 1 l",
+          "Non",
+          "Olma",
+          "Namunadagi mahsulotlar",
+          "3"
+        ]
+      ],
+      [
+        "Nasiya",
+        "Nasiyani mijoz bo‘yicha yuriting",
+        "To‘lanmagan qoldiqni mijozga biriktiring va qisman to‘lovlarni qayd eting.",
+        [
+          "Qarz tarixi",
+          "Qisman to‘lov",
+          "Har bir mijozning qoldig‘i"
+        ],
+        [
+          "Qarz tarixi",
+          "Xarid №140",
+          "Qarz to‘lovi",
+          "Xarid №146",
+          "Qarz qoldig‘i",
+          "89 500"
+        ]
+      ],
+      [
+        "Hisobotlar",
+        "Savdoni kabinetdan tekshiring",
+        "Smena qanday o‘tganini bilish uchun tushum, o‘rtacha chek, foyda va kassir hisobotlarini ko‘ring.",
+        [
+          "Tushum va foyda",
+          "Kassir hisobotlari",
+          "Tovar qoldig‘i nazorati"
+        ],
+        [
+          "Smena hisoboti",
+          "Naqd",
+          "Karta",
+          "Qaytarishlar",
+          "Tushum",
+          "4 286 500"
+        ]
+      ]
+    ],
+    "example": "Namuna ma’lumotlari",
+    "tagline": "Kassirda savdo uchun kerakli vositalar. Do‘kon egasida qaror uchun kerakli ma’lumotlar.",
+    "start": "Ulash",
+    "start_title": "Katalogdan birinchi smenagacha",
+    "steps": [
+      [
+        "Dasturni ko‘rsatamiz",
+        "Do‘koningiz misolida savdo, qaytarish va smenani yopishni ko‘rib chiqamiz."
+      ],
+      [
+        "Ish joyini tayyorlaymiz",
+        "Katalogni bitta tayyor fayldan ko‘chiramiz hamda mos printer va skanerni sozlaymiz."
+      ],
+      [
+        "Kassirni o‘rgatamiz",
+        "Birga smenani ochamiz, amallarni sinab ko‘ramiz va yakuniy hisobotni tekshiramiz."
+      ]
+    ],
+    "photo_alt": "Kichik do‘konda kassir mahsulotni skanerlamoqda",
+    "pricing": "Tariflar",
+    "price_title": "Bir do‘kon uchun bitta obuna",
+    "monthly": "Oyiga",
+    "yearly": "Yiliga",
+    "period_month": "so‘m / oy",
+    "period_year": "so‘m / yil",
+    "price_note": "Yillik to‘lovda 12 oy 11 oy narxida",
+    "plan": [
+      "1 do‘kon · 1 kassa",
+      "Kassa, ombor, nasiya va hisobotlar",
+      "Masofadan yordam"
+    ],
+    "setup": "Masofadan ulash",
+    "setup_desc": "Katalogni ko‘chirish, uskunani sozlash va o‘qitish.",
+    "extra": "Qo‘shimcha kassa",
+    "extra_desc": "Shu do‘kondagi yana bitta kassa ish joyi.",
+    "extras": "Uskuna, joyiga borish va fiskal provayder xizmatlari alohida kelishiladi.",
+    "faq_intro": "Ulashdan oldin ko‘p beriladigan savollar",
+    "faq": [
+      [
+        "O‘z kompyuterim va printerimdan foydalansam bo‘ladimi?",
+        "Ha. Kassa Windows va macOS uchun mavjud. Ulashdan oldin printer va skaner mosligini tekshiramiz."
+      ],
+      [
+        "Tovarlarni Excel faylidan ko‘chirasizmi?",
+        "Standart ulash xizmatiga bitta tayyor fayldan katalogni ko‘chirish kiradi. Fayl shakli va mazmunini demoda kelishamiz."
+      ],
+      [
+        "Nasiya savdosini yuritsa bo‘ladimi?",
+        "Ha. Mijozni savdoga biriktiring, to‘lanmagan qoldiqni qayd eting va keyingi to‘lovlarni kiriting."
+      ],
+      [
+        "Internet uzilsa nima bo‘ladi?",
+        "Kassa serverga ulanishi kerak. Server bilan aloqa uzilsa, u orqali savdoni rasmiylashtirib bo‘lmaydi. Demoda do‘koningiz uchun ulanish variantini muhokama qilamiz."
+      ],
+      [
+        "Fiskal kassa qanday ulanadi?",
+        "Ishga tushirishdan oldin ro‘yxatdan o‘tgan onlayn kassa yoki virtual kassa bilan ishlash variantini tanlaymiz va do‘koningizda tekshiramiz."
+      ],
+      [
+        "Yana bitta kassirni ulash mumkinmi?",
+        "Ha. Xodimlarga rollar berish mumkin. Shu do‘kondagi qo‘shimcha kassa ish joyi oyiga 79 000 so‘m turadi."
+      ]
+    ],
+    "final_title": "SimplPOS do‘koningizda qanday ishlashini ko‘ring",
+    "final_desc": "Namoyish vaqtini kelishish uchun telefon raqamingizni qoldiring.",
+    "name": "Ismingiz",
+    "phone": "Telefon",
+    "store": "Do‘kon nomi (ixtiyoriy)",
+    "consent": "Arizam bo‘yicha bog‘lanish uchun ma’lumotlarimdan foydalanishga roziman.",
+    "submit": "Ariza yuborish",
+    "sent": "Arizangiz qabul qilindi. Ko‘rsatilgan raqam orqali bog‘lanamiz.",
+    "error": "Ismingizni, +998 90 123 45 67 shaklidagi raqamni, do‘kon nomini va rozilikni tekshiring.",
+    "privacy": "Ariza ma’lumotlari",
+    "privacy_text": "Ism, telefon va do‘kon nomi SimplPOS tizimida saqlanadi. Arizalarga vakolatli xodimlar kirishi mumkin. Ma’lumotlar bog‘lanish va namoyishni tashkil qilish uchun ishlatiladi.",
+    "unavailable": "Ariza yuborilmadi. Qayta urinib ko‘ring.",
+    "sending": "Ariza yuborilmoqda…",
+    "limited": "Arizalar soni oshib ketdi. Keyinroq urinib ko‘ring.",
+    "nameRequired": "Ismingizni kiriting.",
+    "phoneInvalid": "Raqamni +998 90 123 45 67 shaklida kiriting.",
+    "consentRequired": "Bog‘lanish uchun roziligingizni tasdiqlang."
+  }
+}
