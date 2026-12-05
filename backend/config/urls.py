@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from apps.cashbox import api as cashbox
 from apps.catalog import api as catalog
 from apps.core import api as core
+from apps.core import windows_updates
 from apps.customers import api as customers
 from apps.inventory import api as inventory
 from apps.promotions import api as promotions
@@ -54,6 +55,8 @@ router.register("supplier-payments", suppliers.SupplierPaymentViewSet)
 router.register("supplier-returns", suppliers.SupplierReturnViewSet)
 
 api_v1 = [
+    path("updates/windows-x64.json", windows_updates.windows_update_manifest),
+    path("updates/<str:filename>", windows_updates.windows_update_installer),
     path("auth/login/", users.LoginView.as_view()),
     path("auth/refresh/", TokenRefreshView.as_view()),
     path("auth/me/", users.MeView.as_view()),

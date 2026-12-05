@@ -25,15 +25,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\api\bui
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\api\build.ps1 `
   -VcRedist C:\payload\vc_redist.x64.exe `
-  -UpdateFeed https://updates.example.com/simplpos/windows-x64.json `
+  -UpdateFeed https://pos-api.simpl.uz/api/v1/updates/windows-x64.json `
   -SigningThumbprint YOUR_CERTIFICATE_THUMBPRINT `
   -SignTool C:\tools\signtool.exe
 ```
 
-Сначала загрузите подписанный EXE на HTTPS-хостинг, затем опубликуйте рядом
-`windows-x64.json` как указатель на новый выпуск. Оба URL должны отдавать файлы
-напрямую, без перенаправлений. Сохраняйте прежние версионные EXE доступными для
-касс, успевших прочитать предыдущий манифест.
+На сервере задайте `SIMPLPOS_WINDOWS_UPDATE_DIR=/srv/simplpos/windows-updates`
+и предоставьте процессу Django права чтения каталога. В контейнерном развёртывании
+подключите каталог как постоянный том. После применения настройки манифест будет
+доступен по `/api/v1/updates/windows-x64.json`, а EXE по соседнему адресу с его именем.
+
+Скопируйте в каталог подписанный EXE под его версионным именем. Затем поместите
+новый манифест в тот же каталог под временным именем и переименуйте его в
+`windows-x64.json`, чтобы сервер не увидел частично записанный файл.
+При повторной сборке увеличьте версию. Старые EXE оставьте доступными для касс,
+которые уже прочитали предыдущий манифест.
 
 Касса проверяет манифест при запуске и предлагает установку на экране входа
 и на экране закрытой смены. Загрузка начинается после подтверждения кассиром.

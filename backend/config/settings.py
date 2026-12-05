@@ -16,6 +16,7 @@ environ.Env.read_env(Path(os.environ.get("SIMPLPOS_ENV_FILE", BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+WINDOWS_UPDATE_DIR = env("SIMPLPOS_WINDOWS_UPDATE_DIR", default="")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
