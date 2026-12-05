@@ -2,14 +2,19 @@ from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.core.utils import audit
+from apps.shops.schema import activate, current_shop_code, is_enabled
+from apps.shops.services import find_account, username_taken
+
+from .authentication import ShopTokenRefreshSerializer
 
 from .models import Permission, Role
 
@@ -78,6 +83,12 @@ class UserSerializer(serializers.ModelSerializer):
     def get_has_pin(self, obj):
         return bool(obj.pin_hash)
 
+    def validate_username(self, value):
+        # Login butun platformada unikal: kirishda do'kon shu login bo'yicha aniqlanadi
+        if username_taken(value, user_id=self.instance.pk if self.instance else None):
+            raise serializers.ValidationError("Bu login band. Boshqa login tanlang.")
+        return value
+
     def validate(self, attrs):
         actor = self.context["request"].user
         if self.instance is not None:
@@ -115,25 +126,56 @@ class MeSerializer(serializers.ModelSerializer):
     role_name = serializers.CharField(source="role.name", read_only=True, default=None)
     permissions = serializers.SerializerMethodField()
     max_discount_percent = serializers.DecimalField(max_digits=5, decimal_places=2, read_only=True)
+    shop = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "full_name", "phone", "role", "role_name", "is_superuser", "permissions", "max_discount_percent"]
+        fields = [
+            "id", "username", "full_name", "phone", "role", "role_name", "is_superuser", "permissions",
+            "max_discount_percent", "shop",
+        ]
 
     def get_permissions(self, obj) -> list[str]:
         return sorted(obj.permission_codes)
 
+    def get_shop(self, obj):
+        request = self.context.get("request")
+        shop = getattr(request, "shop", None)
+        return {"code": shop.code, "name": shop.name} if shop else None
+
 
 class LoginSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["shop"] = current_shop_code()  # token faqat shu do'konda amal qiladi
+        return token
+
     def validate(self, attrs):
+        request = self.context["request"]
+        if is_enabled():
+            # Do'kon login bo'yicha aniqlanadi (do'kon kodi so'ralmaydi)
+            account = find_account(attrs.get(self.username_field, ""))
+            if account is None:
+                raise AuthenticationFailed(self.error_messages["no_active_account"], "no_active_account")
+            if not account.shop.is_active:
+                raise PermissionDenied("Do'kon bloklangan. Administratorga murojaat qiling.")
+            activate(account.shop.schema_name)  # so'rov oxirida middleware public'ga qaytaradi
+            request.shop = account.shop
         data = super().validate(attrs)
-        data["user"] = MeSerializer(self.user).data
+        data["user"] = MeSerializer(self.user, context=self.context).data
         audit(self.user, "login", self.user)
         return data
 
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+
+class RefreshView(TokenRefreshView):
+    serializer_class = ShopTokenRefreshSerializer
 
 
 class MeView(APIView):
@@ -141,7 +183,7 @@ class MeView(APIView):
     serializer_class = MeSerializer
 
     def get(self, request):
-        return Response(MeSerializer(request.user).data)
+        return Response(MeSerializer(request.user, context={"request": request}).data)
 
 
 class ChangePasswordView(APIView):

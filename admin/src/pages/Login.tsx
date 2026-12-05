@@ -23,7 +23,9 @@ export default function Login() {
       await login(v.username, v.password)
       navigate(from, { replace: true })
     } catch (e) {
-      setError(isAxiosError(e) && e.response?.status === 401 ? "Login yoki parol noto'g'ri." : errorText(e))
+      const status = isAxiosError(e) ? e.response?.status : undefined
+      // 403 — do'kon bloklangan, 429 — urinishlar ko'p (backend xabarini ko'rsatamiz)
+      setError(status === 401 ? "Login yoki parol noto'g'ri." : errorText(e))
     } finally {
       setLoading(false)
     }
@@ -35,14 +37,14 @@ export default function Login() {
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <ShopOutlined style={{ fontSize: 40, color: '#1677ff' }} />
           <Typography.Title level={3} style={{ marginTop: 8, marginBottom: 0 }}>
-            POS Admin
+            SimplPOS
           </Typography.Title>
-          <Typography.Text type="secondary">Boshqaruv paneliga kirish</Typography.Text>
+          <Typography.Text type="secondary">Do'kon tizimiga kirish</Typography.Text>
         </div>
         {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
         <Form layout="vertical" onFinish={onFinish} autoComplete="on">
           <Form.Item name="username" label="Login" rules={[{ required: true, message: 'Loginni kiriting' }]}>
-            <Input prefix={<UserOutlined />} size="large" autoFocus />
+            <Input prefix={<UserOutlined />} size="large" autoFocus autoCapitalize="off" />
           </Form.Item>
           <Form.Item name="password" label="Parol" rules={[{ required: true, message: 'Parolni kiriting' }]}>
             <Input.Password prefix={<LockOutlined />} size="large" />

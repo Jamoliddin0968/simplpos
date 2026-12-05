@@ -12,6 +12,8 @@ export interface Me {
   is_superuser: boolean
   permissions: string[]
   max_discount_percent: Dec
+  /** Foydalanuvchi ishlayotgan do'kon */
+  shop?: { code: string; name: string } | null
 }
 
 export interface Category {

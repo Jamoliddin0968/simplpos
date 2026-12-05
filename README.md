@@ -18,9 +18,61 @@
    cd admin
    npm run dev
    ```
-3. Brauzerda `http://localhost:5173` ni oching. Login va parol `backend/.env` faylida (`SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD`).
+3. Brauzerda `http://localhost:5173` ni oching va do'kon login/paroli bilan kiring (pastga qarang).
 
 Birinchi marta o'rnatish bo'yicha batafsil ma'lumot `backend/README.md` va `admin/README.md` fayllarida.
+
+## Ko'p do'kon (bitta server, bitta domen)
+
+Har bir mijoz (do'kon) — alohida PostgreSQL **sxemasi** (`shop_<kod>`): tovarlar, qoldiq, sotuvlar, mijozlar va xodimlar
+boshqa do'konlarga ko'rinmaydi. Mijoz faqat **login va parol** bilan kiradi — tizim login qaysi do'konniki ekanini
+o'zi aniqlaydi (loginlar butun platformada unikal). Kod: [`backend/apps/shops/`](backend/apps/shops/).
+
+| Qism | Qayerda |
+|---|---|
+| Do'konlar ro'yxati, loginlar katalogi, platforma adminlari | `public` sxema, panel: `/admin/` |
+| Bitta do'konning barcha ma'lumotlari | `shop_<kod>` sxema, panel: asosiy sayt |
+
+**Yangi do'kon ochish** (sxema, jadvallar, rollar, to'lov usullari va egasi — Admin):
+```powershell
+.venv\Scripts\python manage.py create_shop --code baraka --name "Baraka market" --owner-username baraka --owner-password "..." --owner-name "Ali Valiyev" --phone "+998..."
+```
+yoki platforma panelida: `/admin/` → Do'konlar → Qo'shish. Egasi o'z do'koniga kirib xodimlarini (kassir, menejer) o'zi qo'shadi.
+`--demo` — demo tovarlar bilan.
+
+- **Bloklash:** `/admin/` → Do'konlar → belgilang → "Bloklash" (xodimlar kira olmaydi, ma'lumot saqlanadi). O'chirish yo'q.
+- **Egasining parolini tiklash:** do'konni oching → "Egasining paroli" maydoniga yangisini yozing → Saqlash.
+- **Platforma admini** (faqat `/admin/` uchun): `manage.py createsuperuser` yoki `manage.py seed --admin-password ...`.
+- **Yangilashdan keyin** `migrate` o'rniga: `manage.py migrate_shops` (public + barcha do'konlar).
+- **Eski bazani o'tkazish** (ko'p do'kon rejimidan oldingi ma'lumotlar `public` da qolgan bo'lsa, masalan lokal baza):
+  zaxira oling, keyin `manage.py adopt_public --code demo --owner-username admin` — mavjud ma'lumot `demo` do'koniga aylanadi.
+- SQLite'da yoki `MULTI_SHOP=False` bo'lsa tizim bitta do'kon sifatida ishlaydi (eski rejim).
+
+Lokal sinov: `demo` do'koni — `backend/.env` dagi `SEED_ADMIN_USERNAME` / `SEED_ADMIN_PASSWORD`;
+`nur` do'koni — `nur_admin` / `DEMO_SHOP2_PASSWORD`. Platforma paneli `http://localhost:8000/admin/` (xuddi shu admin).
+
+## Serverga joylash (VPS)
+
+Kerak: Linux VPS (Docker + Docker Compose), domen (A yozuvi server IP siga qaratilgan), 80/443 portlar ochiq.
+
+1. Kodni serverga oling va sozlamalarni yozing:
+   ```bash
+   git clone https://github.com/Jamoliddin0968/simplpos.git && cd simplpos
+   cp deploy/.env.example .env      # DOMAIN, SECRET_KEY (uzun tasodifiy), POSTGRES_PASSWORD
+   docker compose up -d --build
+   ```
+   Caddy HTTPS sertifikatini avtomatik oladi. Backend ishga tushganda `migrate_shops` o'zi bajariladi.
+2. Platforma admini va birinchi do'kon:
+   ```bash
+   docker compose exec backend python manage.py createsuperuser
+   docker compose exec backend python manage.py create_shop --code baraka --name "Baraka market" --owner-username baraka --owner-password "..."
+   ```
+3. Yangilash: `git pull && docker compose up -d --build`.
+
+**Zaxira nusxa:** `backup` xizmati har 24 soatda butun bazani `./backups/pos-YYYYMMDD-HHMM.sql.gz` ga yozadi (14 kun saqlanadi).
+Nusxalarni serverdan tashqariga ham ko'chirib turing.
+- Bitta do'konni alohida eksport: `docker compose exec db pg_dump -U pos -n shop_baraka pos > baraka.sql`
+- To'liq tiklash (bo'sh bazaga): `gunzip -c backups/pos-....sql.gz | docker compose exec -T db psql -U pos pos`
 
 ## Kassa ekrani (POS)
 

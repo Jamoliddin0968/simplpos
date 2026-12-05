@@ -2,7 +2,6 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.cashbox import api as cashbox
 from apps.catalog import api as catalog
@@ -59,7 +58,7 @@ api_v1 = [
     path("updates/windows-x64.json", windows_updates.windows_update_manifest),
     path("updates/<str:filename>", windows_updates.windows_update_installer),
     path("auth/login/", users.LoginView.as_view()),
-    path("auth/refresh/", TokenRefreshView.as_view()),
+    path("auth/refresh/", users.RefreshView.as_view()),
     path("auth/me/", users.MeView.as_view()),
     path("auth/change-password/", users.ChangePasswordView.as_view()),
     path("settings/", core.StoreView.as_view()),

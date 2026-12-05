@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, setAuthLostHandler, tokens } from '../api/client'
+import { api, setAuthLostHandler, shop, tokens } from '../api/client'
 import type { Me } from '../api/types'
 
 export type Perm = string | string[] | undefined
@@ -50,7 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (username: string, password: string) => {
+    // Do'kon login bo'yicha aniqlanadi — eski do'kon kodini yubormaymiz
+    shop.set(null)
     const { data } = await api.post('auth/login/', { username, password })
+    shop.set(data.user?.shop?.code)
     tokens.set(data.access, data.refresh)
     setUser(data.user)
   }, [])

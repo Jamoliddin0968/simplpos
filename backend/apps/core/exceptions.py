@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import ProtectedError
 from rest_framework import status
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, ErrorDetail, Throttled, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
@@ -22,4 +22,7 @@ def exception_handler(exc, context):
             {"detail": "Bu yozuv boshqa hujjatlarda ishlatilgan, o'chirib bo'lmaydi. Uni nofaol qiling."},
             status=status.HTTP_409_CONFLICT,
         )
+    if isinstance(exc, Throttled):
+        wait = int(exc.wait or 60)
+        exc.detail = ErrorDetail(f"Urinishlar juda ko'p. {wait} soniyadan keyin qayta urinib ko'ring.", "throttled")
     return drf_exception_handler(exc, context)

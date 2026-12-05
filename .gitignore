@@ -28,3 +28,6 @@ Thumbs.db
 /deploy/windows/out/
 
 /website/dist/
+
+# Production zaxira nusxalari
+backups/

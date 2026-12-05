@@ -22,11 +22,31 @@ export const tokens = {
   },
 }
 
+const SHOP = 'pos_shop'
+
+/**
+ * Do'kon kodi (ko'p do'konli tizim). Foydalanuvchi uni yozmaydi: login javobida keladi, saqlanadi va
+ * har so'rovga `X-Shop` sarlavhasi bilan yuboriladi — backend shu do'kon ma'lumotlariga o'tadi.
+ */
+export const shop = {
+  get code() {
+    return localStorage.getItem(SHOP) || ''
+  },
+  set(code: string | null | undefined) {
+    if (code) localStorage.setItem(SHOP, code)
+    else localStorage.removeItem(SHOP)
+  },
+}
+
+/** Do'kon bo'yicha brauzer xotirasi kaliti: bitta brauzerda ikki do'kon ma'lumoti aralashmasin. */
+export const shopKey = (key: string) => `${key}_${shop.code || 'default'}`
+
 export const api = axios.create({ baseURL: API_URL })
 
 api.interceptors.request.use((cfg) => {
   const t = tokens.access
   if (t) cfg.headers.Authorization = `Bearer ${t}`
+  if (shop.code) cfg.headers['X-Shop'] = shop.code
   return cfg
 })
 
@@ -48,7 +68,7 @@ api.interceptors.response.use(
         cfg._retry = true
         try {
           refreshing ??= axios
-            .post(`${API_URL}auth/refresh/`, { refresh })
+            .post(`${API_URL}auth/refresh/`, { refresh }, { headers: shop.code ? { 'X-Shop': shop.code } : {} })
             .then((r) => {
               tokens.set(r.data.access, r.data.refresh)
               return r.data.access as string

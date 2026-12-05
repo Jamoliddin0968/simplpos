@@ -4,6 +4,7 @@ from django.apps import apps
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from apps.shops.schema import is_enabled
 from apps.users.models import User
 
 
@@ -13,7 +14,11 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = BaseUserAdmin.fieldsets + (("POS", {"fields": ["full_name", "phone", "role"]}),)
 
 
-for app_label in ["core", "users", "catalog", "inventory", "cashbox", "promotions", "sales", "customers", "suppliers"]:
+# Ko'p do'konli rejimda /admin/ — platforma paneli (public sxema): bu yerda do'konlarning biznes jadvallari
+# yo'q (ular har do'kon sxemasida), shuning uchun faqat do'konlar va platforma adminlari ko'rsatiladi.
+DATA_APPS = [] if is_enabled() else ["core", "users", "catalog", "inventory", "cashbox", "promotions", "sales", "customers", "suppliers"]
+
+for app_label in DATA_APPS:
     for model in apps.get_app_config(app_label).get_models():
         if admin.site.is_registered(model):
             continue

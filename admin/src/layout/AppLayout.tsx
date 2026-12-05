@@ -1,5 +1,5 @@
 import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ShopOutlined, ShoppingCartOutlined, UserOutlined } from '@ant-design/icons'
-import { Avatar, Button, Drawer, Grid, Layout, Menu, Space, Spin, Typography, theme, type MenuProps } from 'antd'
+import { Avatar, Button, Drawer, Grid, Layout, Menu, Space, Spin, Tag, Typography, theme, type MenuProps } from 'antd'
 import { Suspense, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -108,6 +108,11 @@ export function AppLayout() {
             onClick={toggle}
           />
           <Space>
+            {user?.shop && (
+              <Tag color="blue" style={{ fontSize: 13, padding: '2px 8px' }}>
+                {user.shop.name}
+              </Tag>
+            )}
             {can('sale.create') && (
               <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate('/pos')}>
                 Kassa (POS)

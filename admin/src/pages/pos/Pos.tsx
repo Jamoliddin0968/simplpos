@@ -35,7 +35,7 @@ import {
 } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, toArray } from '../../api/client'
+import { api, shopKey, toArray } from '../../api/client'
 import type { CashRegister, Sale, SaleListItem, Shift, ShiftReport } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { Money } from '../../components/display'
@@ -68,7 +68,7 @@ export default function Pos() {
   const { user } = useAuth()
   const { data: registers, isLoading } = useRefList<CashRegister>('cash-registers/')
   const active = (registers ?? []).filter((r) => r.is_active)
-  const [registerId, setRegisterId] = useState<number | null>(() => Number(localStorage.getItem(REGISTER_KEY)) || null)
+  const [registerId, setRegisterId] = useState<number | null>(() => Number(localStorage.getItem(shopKey(REGISTER_KEY))) || null)
 
   useEffect(() => {
     if (!registers) return
@@ -78,8 +78,8 @@ export default function Pos() {
   }, [registers]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (id: number | null) => {
-    if (id) localStorage.setItem(REGISTER_KEY, String(id))
-    else localStorage.removeItem(REGISTER_KEY)
+    if (id) localStorage.setItem(shopKey(REGISTER_KEY), String(id))
+    else localStorage.removeItem(shopKey(REGISTER_KEY))
     setRegisterId(id)
   }
 
@@ -230,7 +230,7 @@ function Terminal({
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: store } = useStore()
-  const cart = useCart(`pos_cart_${shift.id}`)
+  const cart = useCart(shopKey(`pos_cart_${shift.id}`))
   const [dialog, setDialog] = useState<Dialog>(null)
   const [markingLine, setMarkingLine] = useState<CartLine | null>(null)
   const [receipt, setReceipt] = useState<Sale | null>(null)
