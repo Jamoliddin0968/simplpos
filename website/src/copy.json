@@ -220,7 +220,8 @@
     "consentRequired": "Подтвердите согласие на связь по заявке.",
     "receipt_caption": "Так выглядит чек SimplPOS на 80 мм: смешанная оплата и nasiya в одной продаже. Данные демонстрационные.",
     "setup_period": "разово",
-    "footer_note": "Касса и складской учёт для магазинов Узбекистана"
+    "footer_note": "Касса и складской учёт для магазинов Узбекистана",
+    "photo_alt": "Кассир сканирует продукты за кассой небольшого магазина"
   },
   "uz": {
     "title": "SimplPOS — O‘zbekiston do‘konlari uchun kassa va ombor hisobi",
@@ -443,6 +444,7 @@
     "consentRequired": "Bog‘lanish uchun roziligingizni tasdiqlang.",
     "receipt_caption": "SimplPOS cheki 80 mm qog‘ozda shunday chiqadi: bitta savdoda aralash to‘lov va nasiya. Ma’lumotlar namuna uchun.",
     "setup_period": "bir martalik",
-    "footer_note": "O‘zbekiston do‘konlari uchun kassa va ombor hisobi"
+    "footer_note": "O‘zbekiston do‘konlari uchun kassa va ombor hisobi",
+    "photo_alt": "Kichik do‘konda kassir mahsulotni skanerlamoqda"
   }
 }

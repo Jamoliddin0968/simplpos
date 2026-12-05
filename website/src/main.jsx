@@ -135,12 +135,15 @@ function Features() {
 
 function Setup() {
   return <section className="shell section setup" id="setup">
-    <h2>{copy.start_title}</h2>
-    <ol className="steps">
-      {copy.steps.map(([title, description], index) => <li key={title}>
-        <span aria-hidden="true">{index + 1}</span><h3>{title}</h3><p>{description}</p>
-      </li>)}
-    </ol>
+    <div>
+      <h2>{copy.start_title}</h2>
+      <ol className="steps">
+        {copy.steps.map(([title, description], index) => <li key={title}>
+          <span aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div>
+        </li>)}
+      </ol>
+    </div>
+    <img src="/social.jpg" alt={copy.photo_alt} width="1100" height="825" loading="lazy" />
   </section>;
 }
 
