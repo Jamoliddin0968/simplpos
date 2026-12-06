@@ -319,6 +319,38 @@ class _OfflineScreenState extends State<OfflineScreen> {
     return PopScope(
       canPop: !busy && lease == null,
       child: Scaffold(
+        bottomNavigationBar:
+            initialized && lease?['sealed'] != 1 && basket.isNotEmpty
+            ? SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Jami: ${money(decimal(total))} so‘m',
+                      textAlign: TextAlign.end,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    FilledButton(
+                      onPressed: busy || syncing ? null : pay,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                      ),
+                      child: Text(
+                        cardDraft
+                            ? 'Tasdiqlangan to‘lovni saqlash'
+                            : method?['type'] == 'card'
+                            ? 'Terminal to‘lovini boshlash'
+                            : 'Naqd sotuvni saqlash',
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : null,
         appBar: AppBar(
           title: const Text('Oflayn kassa'),
           automaticallyImplyLeading: !busy && lease == null,
@@ -405,15 +437,6 @@ class _OfflineScreenState extends State<OfflineScreen> {
                       onChanged: (_) => setState(() {}),
                       onSubmitted: barcode,
                     ),
-                    for (final row in filtered.take(12))
-                      ListTile(
-                        title: Text('${row['name']} · ${row['package']}'),
-                        subtitle: Text(
-                          '${money(row['price'])} so‘m · ${left(row)} ta',
-                        ),
-                        trailing: const Icon(Icons.add),
-                        onTap: locked || left(row) < 1 ? null : () => add(row),
-                      ),
                   ],
                   if (basket.isNotEmpty) ...[
                     const Divider(),
@@ -440,10 +463,6 @@ class _OfflineScreenState extends State<OfflineScreen> {
                           tooltip: 'Kamaytirish',
                         ),
                       ),
-                    Text(
-                      'Jami: ${money(decimal(total))} so‘m',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
                     if (!cardDraft)
                       AbsorbPointer(
                         absorbing: busy || syncing,
@@ -483,17 +502,17 @@ class _OfflineScreenState extends State<OfflineScreen> {
                         child: const Text('Terminal to‘lovini bekor qilish'),
                       ),
                     ],
-                    FilledButton(
-                      onPressed: busy ? null : pay,
-                      child: Text(
-                        cardDraft
-                            ? 'Tasdiqlangan to‘lovni saqlash'
-                            : method?['type'] == 'card'
-                            ? 'Terminal to‘lovini boshlash'
-                            : 'Naqd sotuvni saqlash',
-                      ),
-                    ),
                   ],
+                  if (!cardDraft)
+                    for (final row in filtered.take(12))
+                      ListTile(
+                        title: Text('${row['name']} · ${row['package']}'),
+                        subtitle: Text(
+                          '${money(row['price'])} so‘m · ${left(row)} ta',
+                        ),
+                        trailing: const Icon(Icons.add),
+                        onTap: locked || left(row) < 1 ? null : () => add(row),
+                      ),
                 ],
                 const Divider(),
                 for (final row in history)

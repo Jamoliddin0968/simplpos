@@ -65,3 +65,19 @@ class PosError implements Exception {
   @override
   String toString() => message;
 }
+
+String statusName(Object? status) =>
+    const {
+      'draft': 'Qoralama',
+      'open': 'Ochiq',
+      'active': 'Faol',
+      'closed': 'Yopiq',
+      'received': 'Qabul qilingan',
+      'approved': 'Tasdiqlangan',
+      'counting': 'Sanalmoqda',
+      'completed': 'Yakunlangan',
+      'partially_returned': 'Qisman qaytarilgan',
+      'returned': 'Qaytarilgan',
+      'cancelled': 'Bekor qilingan',
+    }[status] ??
+    '${status ?? ''}';

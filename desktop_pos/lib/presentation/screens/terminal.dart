@@ -260,97 +260,161 @@ class _TerminalState extends ConsumerState<Terminal> {
     if (sessionExpired == true) (widget.onSignOut ?? s.signOut)();
   });
 
+  void _mobileShiftActions() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SingleChildScrollView(
+        child: SafeArea(
+          top: false,
+          child: _header(afterClose: () => Navigator.pop(context)),
+        ),
+      ),
+    );
+  }
+
+  void _mobileCartDetails() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => Consumer(
+        builder: (_, ref, _) {
+          ref.watch(checkoutProvider(widget.scope));
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(top: false, child: _right(showPay: false)),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _mobile() {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final pending = cart.pendingPayment.isNotEmpty;
     final editingDisabled = busy || pending;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Kassa · ${s.register?['name'] ?? ''}'),
+        title: Text('Sotuv · ${s.register?['name'] ?? ''}'),
         actions: [
-          if (Platform.isAndroid)
-            IconButton(
-              onPressed: busy || pending ? null : startOffline,
-              tooltip: 'Oflayn kassa',
-              icon: const Icon(Icons.cloud_off_outlined),
-            ),
           if (widget.onManagement case final open?)
-            IconButton(
+            TextButton.icon(
               onPressed: busy ? null : open,
-              tooltip: 'Boshqaruv',
               icon: const Icon(Icons.dashboard_outlined),
+              label: const Text('Boshqaruv'),
             ),
-          IconButton(
-            onPressed: busy
-                ? null
-                : () => showModalBottomSheet<void>(
-                    context: context,
-                    useSafeArea: true,
-                    builder: (context) => SingleChildScrollView(
-                      child: SafeArea(
-                        top: false,
-                        child: _header(
-                          afterClose: () => Navigator.pop(context),
-                        ),
-                      ),
-                    ),
-                  ),
-            tooltip: 'Kassa amallari',
-            icon: const Icon(Icons.more_vert),
-          ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
+            if (!keyboardOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('Smena #${s.shiftId} · Onlayn')),
+                    if (Platform.isAndroid)
+                      TextButton.icon(
+                        onPressed: editingDisabled ? null : startOffline,
+                        icon: const Icon(Icons.cloud_off_outlined, size: 18),
+                        label: const Text('Oflayn kassa'),
+                      ),
+                  ],
+                ),
+              ),
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: input(
-                      controller: scanField,
-                      focus: scanner,
-                      hint: 'Shtrix-kod',
-                      enabled: !editingDisabled,
-                      submit: scan,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: editingDisabled ? null : camera,
-                    tooltip: 'Kamera',
-                    icon: const Icon(Icons.qr_code_scanner),
-                  ),
-                  IconButton(
-                    onPressed: editingDisabled ? null : search,
-                    tooltip: 'Qidirish',
-                    icon: const Icon(Icons.search),
-                  ),
-                ],
+              key: const ValueKey('mobile-scanner'),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: input(
+                controller: scanField,
+                focus: scanner,
+                hint: 'Shtrix-kod',
+                enabled: !editingDisabled,
+                submit: scan,
               ),
             ),
+            if (!keyboardOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Kamera',
+                        child: OutlinedButton.icon(
+                          onPressed: editingDisabled ? null : camera,
+                          icon: const Icon(Icons.qr_code_scanner),
+                          label: const Text('Skanerlash'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Tooltip(
+                        message: 'Qidirish',
+                        child: OutlinedButton.icon(
+                          onPressed: editingDisabled ? null : search,
+                          icon: const Icon(Icons.search),
+                          label: const Text('Tovar qidirish'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: cart.lines.isEmpty
-                  ? const Center(child: Text('Savat bo‘sh'))
+                  ? const Center(
+                      child: Text('Tovarni skanerlang yoki qidiring'),
+                    )
                   : ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: cart.lines.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final line = cart.lines[index];
                         return ListTile(
+                          contentPadding: EdgeInsets.zero,
                           key: ObjectKey(line),
                           title: Text(line.name),
                           subtitle: Text(
-                            '${quantity(line.count)} · ${money(line.item['unit_price'])} so‘m',
+                            '${quantity(line.count)} ${line.package} × ${money(line.item['unit_price'])} so‘m',
                           ),
                           onTap: editingDisabled
                               ? null
                               : () => _editMobileLine(line),
-                          trailing: IconButton(
-                            onPressed: editingDisabled
-                                ? null
-                                : () => remove(line),
-                            tooltip: 'O‘chirish',
-                            icon: const Icon(Icons.delete_outline),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                money(
+                                  decimal(
+                                    (minor(line.item['unit_price']) *
+                                                line.count)
+                                            .round() -
+                                        line.discount,
+                                  ),
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: editingDisabled
+                                    ? null
+                                    : () => remove(line),
+                                tooltip: 'O‘chirish',
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -358,61 +422,60 @@ class _TerminalState extends ConsumerState<Terminal> {
             ),
             if (pending)
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
+                padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Oldingi sotuvni yakunlang. Terminaldan qayta to‘lov olmang.',
                 ),
               ),
             if (cart.error != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(cart.error!, maxLines: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(cart.error!),
               ),
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  IconButton(
-                    onPressed: editingDisabled ? null : customer,
-                    tooltip: 'Mijoz tanlash',
-                    icon: const Icon(Icons.person_outline),
-                  ),
-                  IconButton(
-                    onPressed: editingDisabled
-                        ? null
-                        : () => showModalBottomSheet<void>(
-                            context: context,
-                            useSafeArea: true,
-                            builder: (_) => Consumer(
-                              builder: (_, ref, _) {
-                                ref.watch(checkoutProvider(widget.scope));
-                                return Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: SafeArea(
-                                    top: false,
-                                    child: _right(showPay: false),
-                                  ),
-                                );
-                              },
+                  if (!keyboardOpen)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton.icon(
+                            onPressed: editingDisabled ? null : customer,
+                            icon: const Icon(Icons.person_outline),
+                            label: Text(
+                              '${cart.customer?['full_name'] ?? 'Mijoz tanlash'}',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                    tooltip: 'Savat tafsilotlari',
-                    icon: const Icon(Icons.receipt_long_outlined),
-                  ),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: busy || cart.lines.isEmpty || cart.quoting
-                          ? null
-                          : pay,
-                      child: Text(
-                        cart.needsApproval
-                            ? 'Chegirmani tasdiqlash'
-                            : pending
-                            ? cart.salePending
-                                  ? 'Sotuvni qayta yuborish'
-                                  : 'Terminal to‘lovini davom ettirish'
-                            : "To‘lash · ${money(decimal(cart.total))} so‘m",
-                      ),
+                        ),
+                        Expanded(
+                          child: TextButton.icon(
+                            onPressed: editingDisabled
+                                ? null
+                                : _mobileCartDetails,
+                            icon: const Icon(Icons.receipt_long_outlined),
+                            label: const Text('Savat tafsilotlari'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  FilledButton(
+                    onPressed: busy || cart.lines.isEmpty || cart.quoting
+                        ? null
+                        : pay,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    child: Text(
+                      cart.needsApproval
+                          ? 'Chegirmani tasdiqlash'
+                          : pending
+                          ? cart.salePending
+                                ? 'Sotuvni qayta yuborish'
+                                : 'Terminal to‘lovini davom ettirish'
+                          : 'To‘lash · ${money(decimal(cart.total))} so‘m',
                     ),
                   ),
                 ],
@@ -421,6 +484,34 @@ class _TerminalState extends ConsumerState<Terminal> {
           ],
         ),
       ),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () => wrap(() => history(context, s)),
+                        icon: const Icon(Icons.receipt_long_outlined),
+                        label: const Text('Cheklar'),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: busy ? null : _mobileShiftActions,
+                        icon: const Icon(Icons.point_of_sale),
+                        label: const Text('Smena amallari'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 

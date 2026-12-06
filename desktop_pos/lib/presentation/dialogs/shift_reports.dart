@@ -53,8 +53,10 @@ Future<void> shiftReport(
   BuildContext context,
   Cashier session, {
   bool close = false,
+  int? shiftId,
 }) async {
-  final report = await session.api.shiftReport(session.shiftId);
+  final id = shiftId ?? session.shiftId;
+  final report = await session.api.shiftReport(id);
   if (!context.mounted) return;
   if (!close) {
     await showReport(context, report);
@@ -81,7 +83,7 @@ Future<void> shiftReport(
   final methods = rows(report['by_method']);
   final result = await formDialog<Json>(
     context,
-    title: 'Smenani yopish #${session.shiftId}',
+    title: 'Smenani yopish #$id',
     width: 690,
     submitLabel: 'Smenani yopish',
     danger: true,
@@ -121,7 +123,7 @@ Future<void> shiftReport(
         );
       }
       return session.api.closeShift(
-        session.shiftId,
+        id,
         actual.map((key, value) => MapEntry(key, decimal(minor(value)))),
         note,
       );
@@ -129,7 +131,7 @@ Future<void> shiftReport(
   );
   if (result != null) {
     if (context.mounted) await showReport(context, result);
-    session.shiftClosed();
+    if (session.shiftId == id) session.shiftClosed();
   }
 }
 

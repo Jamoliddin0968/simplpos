@@ -11,7 +11,7 @@ import 'package:simplpos_cashier/domain/cart_line.dart';
 
 class Checkout extends ChangeNotifier {
   Checkout(this.api, this.prefs, this.shiftId, int userId)
-    : key = 'cart:${api.shopScope}:$shiftId:$userId' {
+    : key = _cartKey(api, shiftId, userId) {
     try {
       final data = map(jsonDecode(prefs.getString(key) ?? '{}'));
       lines.addAll(rows(data['lines']).map(CartLine.new));
@@ -21,6 +21,20 @@ class Checkout extends ChangeNotifier {
       unawaited(prefs.remove(key));
     }
     if (lines.isNotEmpty) refresh();
+  }
+
+  static String _cartKey(PosApi api, int shiftId, int userId) =>
+      'cart:${api.shopScope}:$shiftId:$userId';
+
+  static bool hasPendingFor(
+    PosApi api,
+    SharedPreferences prefs,
+    int shiftId,
+    int userId,
+  ) {
+    final key = _cartKey(api, shiftId, userId);
+    return prefs.containsKey('terminal:$key') ||
+        prefs.containsKey('checkout:$key');
   }
 
   final PosApi api;

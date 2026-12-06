@@ -142,7 +142,7 @@ class PosApi {
   Future<void> countInventory(
     int inventoryId,
     int itemId,
-    String quantity,
+    String? quantity,
   ) async {
     await _authorized(
       (token) => _rest.countInventory(token, inventoryId, [
@@ -236,6 +236,7 @@ class PosApi {
         'GET' => _rest.get(token, path, params),
         'POST' => _rest.post(token, path, body),
         'PATCH' => _rest.patch(token, path, body),
+        'DELETE' => _rest.delete(token, path),
         _ => throw ArgumentError.value(
           method,
           'method',

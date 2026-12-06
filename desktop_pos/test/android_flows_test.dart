@@ -191,6 +191,10 @@ void main() {
       await tester.pumpAndSettle();
       final scan = find.byType(TextField).first;
       await tester.enterText(scan, '47800001');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.resetViewInsets();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
@@ -202,7 +206,7 @@ void main() {
       expect(tester.takeException(), isNull);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hammasi Karta'));
+      await tester.tap(find.text('Bank terminali · Karta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yakunlash'), warnIfMissed: false);
       await tester.pumpAndSettle();

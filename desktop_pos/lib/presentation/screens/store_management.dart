@@ -1,12 +1,33 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
+import 'package:simplpos_cashier/application/checkout.dart';
 import 'package:simplpos_cashier/core/values.dart';
+import 'package:simplpos_cashier/presentation/dialogs/forms.dart';
+import 'package:simplpos_cashier/presentation/dialogs/mobile_shift_admin.dart';
 import 'package:simplpos_cashier/presentation/dialogs/receipts.dart';
+import 'package:simplpos_cashier/presentation/dialogs/shift_reports.dart';
 import 'package:simplpos_cashier/presentation/shared/widgets.dart';
 
+import 'mobile_customer_detail.dart';
+import 'mobile_customer_editor.dart';
+import 'mobile_customer_payments.dart';
+import 'mobile_management_filters.dart';
+import 'mobile_cash_config.dart';
+import 'mobile_cash_journal.dart';
+import 'mobile_product_price_history.dart';
+import 'mobile_promotions.dart';
+import 'mobile_references.dart';
+import 'mobile_reports.dart';
+import 'mobile_sale_detail.dart';
+import 'mobile_stock.dart';
+import 'mobile_supplier.dart';
+import 'mobile_supplier_returns.dart';
+import 'mobile_system.dart';
 import 'store_operations.dart';
 
-class StoreManagement extends StatelessWidget {
+class StoreManagement extends StatefulWidget {
   const StoreManagement({
     super.key,
     required this.session,
@@ -19,171 +40,561 @@ class StoreManagement extends StatelessWidget {
   final VoidCallback? onCashier;
 
   @override
+  State<StoreManagement> createState() => _StoreManagementState();
+}
+
+class _StoreManagementState extends State<StoreManagement> {
+  String selected = 'Bugun';
+  Cashier get session => widget.session;
+  StoreOperations get operations => StoreOperations(session);
+  bool get canViewSales => session.can('sale.create');
+  bool get canViewCustomers => session.can('sale.create');
+
+  @override
   Widget build(BuildContext context) {
-    final operations = StoreOperations(session);
-    final sales = session.can('sale.create') && session.can('sale.view_all');
+    final destinations = <(String, IconData)>[
+      ('Bugun', Icons.today_outlined),
+      if (session.can('product.view')) ('Ombor', Icons.inventory_2_outlined),
+      if (canViewSales) ('Sotuvlar', Icons.receipt_long_outlined),
+      if (canViewCustomers) ('Mijozlar', Icons.people_outline),
+      ('Bo‘limlar', Icons.grid_view_outlined),
+    ];
+    final index = destinations.indexWhere((item) => item.$1 == selected);
+    final current = index < 0 ? 0 : index;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Boshqaruv'),
+        title: Text(current == 0 ? 'Boshqaruv' : destinations[current].$1),
         actions: [
-          if (onCashier != null)
+          if (widget.onCashier != null)
             TextButton.icon(
-              onPressed: onCashier,
+              onPressed: widget.onCashier,
               icon: const Icon(Icons.point_of_sale),
               label: const Text('Kassa'),
             ),
           IconButton(
-            onPressed: onSignOut,
+            onPressed: widget.onSignOut,
             tooltip: 'Chiqish',
             icon: const Icon(Icons.logout),
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text(
-              '${session.user?['full_name'] ?? session.user?['username'] ?? ''}',
-              style: Theme.of(context).textTheme.titleLarge,
+      body: SafeArea(child: _page(destinations[current].$1)),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: current,
+        onDestinationSelected: (value) =>
+            setState(() => selected = destinations[value].$1),
+        destinations: [
+          for (final item in destinations)
+            NavigationDestination(icon: Icon(item.$2), label: item.$1),
+        ],
+      ),
+    );
+  }
+
+  Widget _page(String title) => switch (title) {
+    'Ombor' => _products(embedded: true),
+    'Sotuvlar' => _sales(embedded: true),
+    'Mijozlar' => _customers(embedded: true),
+    'Bo‘limlar' => _sections(),
+    _ => ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          '${map(session.user?['shop'])['name'] ?? session.store['name'] ?? session.user?['full_name'] ?? session.user?['username'] ?? ''}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        if (session.can('report.sales'))
+          AsyncDashboard(
+            session: session,
+            onLowStock: session.can('product.view')
+                ? () => _open(
+                    _products(
+                      filters: const {'low_stock': true},
+                      title: 'Qoldig‘i kam tovarlar',
+                    ),
+                  )
+                : null,
+            onOverdue: canViewCustomers
+                ? () => _open(
+                    _customers(
+                      filters: const {'overdue': true},
+                      title: 'Muddati o‘tgan qarzlar',
+                    ),
+                  )
+                : null,
+            onOpenShifts: session.can('report.cashier')
+                ? () => _open(_shifts(filters: const {'status': 'open'}))
+                : null,
+          ),
+        const SizedBox(height: 8),
+        if (session.can('product.view'))
+          _tile(
+            'Tovarlar va qoldiq',
+            Icons.inventory_2_outlined,
+            () => _open(_products()),
+          ),
+        if (canViewSales)
+          _tile('Sotuvlar', Icons.receipt_long_outlined, () => _open(_sales())),
+        if (canViewCustomers)
+          _tile(
+            'Mijozlar va qarzlar',
+            Icons.people_outline,
+            () => _open(_customers()),
+          ),
+      ],
+    ),
+  };
+
+  Widget _sections() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      if (session.can('product.view'))
+        _tile(
+          'Tovarlar va qoldiq',
+          Icons.inventory_2_outlined,
+          () => _open(_products()),
+        ),
+      if (session.can('product.view'))
+        _tile(
+          'Ombor qoldiqlari',
+          Icons.warehouse_outlined,
+          () => showMobileStock(context, session),
+        ),
+      if (session.can('report.stock')) ...[
+        _tile(
+          'Partiyalar',
+          Icons.layers_outlined,
+          () =>
+              showMobileStock(context, session, view: MobileStockView.batches),
+        ),
+        _tile(
+          'Ombor harakatlari',
+          Icons.swap_vert,
+          () => showMobileStock(
+            context,
+            session,
+            view: MobileStockView.movements,
+          ),
+        ),
+      ],
+      if (session.can('purchase.create'))
+        _tile(
+          'Ta’minotchilar',
+          Icons.local_shipping_outlined,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Ta’minotchilar',
+              path: 'suppliers/',
+              label: (row) => '${row['name']}',
+              description: (row) =>
+                  '${row['phone'] ?? ''} · ${money(row['debt_balance'])} so‘m',
+              search: true,
+              filters: const {'ordering': 'name'},
+              create: session.can('supplier.manage')
+                  ? (context, row) => editMobileSupplier(context, session, row)
+                  : null,
+              details: (context, row) => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      MobileSupplier(session: session, supplier: row!),
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            if (session.can('report.sales')) AsyncDashboard(session: session),
-            if (session.can('product.view'))
-              _tile(
-                context,
-                'Tovarlar va qoldiq',
-                Icons.inventory_2_outlined,
-                'products/',
-                (row) => '${row['name']}',
-                (row) =>
-                    '${row['stock_quantity']} ${row['unit_name']} · ${money(row['retail_price'])} so‘m',
-                create: session.can('product.manage')
-                    ? operations.product
-                    : null,
-                details: session.can('product.manage')
-                    ? operations.product
-                    : null,
-              ),
-            if (sales)
-              _tile(
-                context,
-                'Sotuvlar',
-                Icons.receipt_long_outlined,
-                'sales/',
-                (row) => '${row['number']}',
-                (row) =>
-                    '${money(row['total_amount'])} so‘m · ${timeText(row['created_at'])}',
-                details: (context, row) async {
-                  final sale = await session.api.sale(row!['id'] as int);
-                  final store = map(await session.api.get('settings/'));
-                  if (context.mounted) await showReceipt(context, store, sale);
-                },
-              ),
-            if (session.can('sale.return'))
-              _tile(
-                context,
-                'Qaytarishlar',
-                Icons.undo,
-                'sale-returns/',
-                (row) => '${row['number']}',
-                (row) => '${money(row['total_amount'])} so‘m',
-              ),
-            if (session.can('report.cashier'))
-              _tile(
-                context,
-                'Smenalar',
-                Icons.point_of_sale,
-                'shifts/',
-                (row) => 'Smena #${row['id']}',
-                (row) =>
-                    '${row['cash_register_name'] ?? ''} · ${statusName(row['status'])} · ${timeText(row['opened_at'])}',
-                search: false,
-              ),
-            if (session.can('sale.create') && session.can('customer.manage'))
-              _tile(
-                context,
-                'Mijozlar va qarzlar',
-                Icons.people_outline,
-                'customers/',
-                (row) => '${row['full_name']}',
-                (row) => '${row['phone']} · ${money(row['debt_balance'])} so‘m',
-                filters: const {'has_debt': true},
-              ),
-            if (session.can('purchase.create'))
-              _tile(
-                context,
-                'Kirimlar',
-                Icons.local_shipping_outlined,
-                'purchases/',
-                (row) => '${row['number']} · ${row['supplier_name']}',
-                (row) =>
-                    '${statusName(row['status'])} · ${money(row['total_amount'])} so‘m',
-                create: operations.purchase,
-                details: operations.purchase,
-              ),
-            if (session.can('inventory.manage'))
-              _tile(
-                context,
-                'Inventarizatsiyalar',
-                Icons.fact_check_outlined,
-                'inventories/',
-                (row) => '${row['number']}',
-                (row) =>
-                    '${statusName(row['status'])} · ${row['items_count']} qator',
-                search: false,
-                create: operations.inventory,
-                details: operations.inventory,
-              ),
-            if (session.can('write_off.create'))
-              _tile(
-                context,
-                'Hisobdan chiqarish',
-                Icons.remove_circle_outline,
-                'write-offs/',
-                (row) => '${row['number']}',
-                (row) =>
-                    '${statusName(row['status'])} · ${money(row['total_amount'])} so‘m',
-                create: operations.writeOff,
-                details: operations.writeOff,
-              ),
-          ],
+          ),
+        ),
+      if (session.can('supplier.payment'))
+        _tile(
+          'Ta’minotchiga to‘lovlar',
+          Icons.payments_outlined,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Ta’minotchiga to‘lovlar',
+              path: 'supplier-payments/',
+              label: (row) => '${row['number']} · ${row['supplier_name']}',
+              description: (row) =>
+                  '${money(row['amount'])} so‘m · ${statusName(row['status'])}',
+              search: true,
+              filters: const {},
+              details: (context, row) =>
+                  showMobileSupplierPayment(context, session, row!),
+            ),
+          ),
+        ),
+      if (session.can('supplier.return'))
+        _tile(
+          'Ta’minotchiga qaytarishlar',
+          Icons.assignment_return_outlined,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Ta’minotchiga qaytarishlar',
+              path: 'supplier-returns/',
+              label: (row) => '${row['number']} · ${row['supplier_name']}',
+              description: (row) =>
+                  '${money(row['total_amount'])} so‘m · ${statusName(row['status'])}',
+              search: true,
+              filters: const {},
+              create: (context, row) =>
+                  showMobileSupplierReturn(context, session),
+              details: (context, row) =>
+                  showMobileSupplierReturn(context, session, document: row),
+            ),
+          ),
+        ),
+      if (session.can('purchase.create'))
+        _tile(
+          'Kirimlar',
+          Icons.local_shipping_outlined,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Kirimlar',
+              path: 'purchases/',
+              filterKind: MobileManagementFilterKind.purchases,
+              label: (row) => '${row['number']} · ${row['supplier_name']}',
+              description: (row) =>
+                  '${statusName(row['status'])} · ${money(row['total_amount'])} so‘m',
+              search: true,
+              filters: const {},
+              create: operations.purchase,
+              details: operations.purchase,
+            ),
+          ),
+        ),
+      if (session.can('inventory.manage'))
+        _tile(
+          'Inventarizatsiyalar',
+          Icons.fact_check_outlined,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Inventarizatsiyalar',
+              path: 'inventories/',
+              label: (row) => '${row['number']}',
+              description: (row) =>
+                  '${statusName(row['status'])} · ${row['items_count']} qator',
+              search: false,
+              filters: const {},
+              create: operations.inventory,
+              details: operations.inventory,
+            ),
+          ),
+        ),
+      if (session.can('write_off.create'))
+        _tile(
+          'Hisobdan chiqarish',
+          Icons.remove_circle_outline,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Hisobdan chiqarish',
+              path: 'write-offs/',
+              label: (row) => '${row['number']}',
+              description: (row) =>
+                  '${statusName(row['status'])} · ${money(row['total_amount'])} so‘m',
+              search: true,
+              filters: const {},
+              create: operations.writeOff,
+              details: operations.writeOff,
+            ),
+          ),
+        ),
+      if (canViewSales)
+        _tile('Sotuvlar', Icons.receipt_long_outlined, () => _open(_sales())),
+      if (session.can('sale.return'))
+        _tile(
+          'Qaytarishlar',
+          Icons.undo,
+          () => _open(
+            ManagementList(
+              session: session,
+              title: 'Qaytarishlar',
+              path: 'sale-returns/',
+              filterKind: MobileManagementFilterKind.saleReturns,
+              label: (row) => '${row['number']}',
+              description: (row) => '${money(row['total_amount'])} so‘m',
+              search: true,
+              filters: const {},
+              details: (context, row) =>
+                  showMobileSaleReturnDetail(context, session, row!['id']),
+            ),
+          ),
+        ),
+      if (session.can('report.cashier'))
+        _tile('Smenalar', Icons.point_of_sale, () => _open(_shifts())),
+      if (session.can('product.view'))
+        _tile(
+          'Aksiyalar',
+          Icons.local_offer_outlined,
+          () => showMobilePromotions(context, session),
+        ),
+      if (canViewCustomers)
+        _tile(
+          'Mijozlar va qarzlar',
+          Icons.people_outline,
+          () => _open(_customers()),
+        ),
+      if (session.can('customer.payment'))
+        _tile(
+          'Mijozlar to‘lovlari',
+          Icons.payments_outlined,
+          () => showMobileCustomerPayments(context, session),
+        ),
+      for (final report in MobileReportKind.values)
+        if (session.can(report.permission))
+          _tile(
+            report.title,
+            Icons.bar_chart_outlined,
+            () => showMobileReport(context, session, report),
+          ),
+      if (session.can('audit.view'))
+        _tile(
+          'Audit jurnali',
+          Icons.history,
+          () => _open(_MobileAudit(session: session)),
+        ),
+      _tile(
+        MobileSystemKind.settings.title,
+        Icons.settings_outlined,
+        () => showMobileSystem(context, session, MobileSystemKind.settings),
+      ),
+      if (session.can('user.manage')) ...[
+        _tile(
+          MobileSystemKind.users.title,
+          Icons.manage_accounts_outlined,
+          () => showMobileSystem(context, session, MobileSystemKind.users),
+        ),
+        _tile(
+          MobileSystemKind.roles.title,
+          Icons.admin_panel_settings_outlined,
+          () => showMobileSystem(context, session, MobileSystemKind.roles),
+        ),
+      ],
+      const ListTile(title: Text('Kassa sozlamalari')),
+      if (session.can('cash.operation'))
+        _tile(
+          MobileCashJournalKind.operations.title,
+          Icons.swap_vert,
+          () => showMobileCashJournal(
+            context,
+            session,
+            MobileCashJournalKind.operations,
+          ),
+        ),
+      if (session.can('expense.manage') || session.can('expense.create'))
+        _tile(
+          MobileCashJournalKind.expenses.title,
+          Icons.money_off,
+          () => showMobileCashJournal(
+            context,
+            session,
+            MobileCashJournalKind.expenses,
+          ),
+        ),
+      for (final kind in MobileCashConfigKind.values)
+        if (kind.canRead(session))
+          _tile(
+            kind.title,
+            Icons.point_of_sale,
+            () => showMobileCashConfig(context, session, kind),
+          ),
+      if (session.can('product.view')) ...[
+        const ListTile(title: Text('Ma’lumotnomalar')),
+        for (final kind in MobileReferenceKind.values)
+          _tile(
+            kind.title,
+            Icons.list_alt_outlined,
+            () => showMobileReferences(context, session, kind),
+          ),
+      ],
+    ],
+  );
+
+  ManagementList _products({
+    bool embedded = false,
+    Json filters = const {},
+    String title = 'Tovarlar va qoldiq',
+  }) => ManagementList(
+    key: const ValueKey('management-products'),
+    session: session,
+    title: title,
+    path: 'products/',
+    label: (row) => '${row['name']}',
+    description: (row) =>
+        '${row['stock_quantity']} ${row['unit_name']} · ${money(row['retail_price'])} so‘m',
+    search: true,
+    filters: filters,
+    embedded: embedded,
+    create: session.can('product.manage') ? operations.product : null,
+    details: session.can('product.manage')
+        ? operations.product
+        : (context, row) => showMobileProductPriceHistory(
+            context,
+            session,
+            row!['id'] as int,
+            '${row['name']}',
+          ),
+  );
+
+  ManagementList _sales({bool embedded = false}) => ManagementList(
+    key: const ValueKey('management-sales'),
+    session: session,
+    title: 'Sotuvlar',
+    path: 'sales/',
+    filterKind: MobileManagementFilterKind.sales,
+    label: (row) => '${row['number']}',
+    description: (row) =>
+        '${money(row['total_amount'])} so‘m · ${timeText(row['created_at'])}',
+    search: true,
+    filters: const {},
+    embedded: embedded,
+    details: (context, row) => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            MobileSaleDetail(session: session, id: row!['id'] as int),
+      ),
+    ),
+  );
+
+  ManagementList _customers({
+    bool embedded = false,
+    Json filters = const {},
+    String title = 'Mijozlar va qarzlar',
+  }) => ManagementList(
+    key: const ValueKey('management-customers'),
+    session: session,
+    title: title,
+    path: 'customers/',
+    filterKind: MobileManagementFilterKind.customers,
+    label: (row) => '${row['full_name']}',
+    description: (row) =>
+        '${row['phone'] ?? ''} · Qarz ${money(row['debt_balance'])} so‘m',
+    search: true,
+    filters: filters,
+    embedded: embedded,
+    showDebtFilters: true,
+    create: session.can('customer.manage')
+        ? (context, _) async {
+            await showMobileCustomerEditor(context, session);
+          }
+        : null,
+    details: (context, row) => showMobileCustomerDetail(context, session, row!),
+  );
+
+  ManagementList _shifts({Json filters = const {}}) => ManagementList(
+    session: session,
+    title: 'Smenalar',
+    path: 'shifts/',
+    filterKind: MobileManagementFilterKind.shifts,
+    label: (row) => 'Smena #${row['id']}',
+    description: (row) =>
+        '${row['cash_register_name'] ?? ''} · ${statusName(row['status'])} · ${timeText(row['opened_at'])}',
+    search: false,
+    filters: filters,
+    details: _shiftDetail,
+    create: session.can('shift.open')
+        ? (context, _) => openMobileAdminShift(context, session)
+        : null,
+  );
+
+  Future<void> _shiftDetail(BuildContext context, Json? row) async {
+    final id = row!['id'] as int;
+    final shift = map(await session.api.get('shifts/$id/'));
+    if (!context.mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (page) => Scaffold(
+          appBar: AppBar(title: Text('Smena #$id')),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                info('Holati', statusName(shift['status']), strong: true),
+                info('Kassa', shift['cash_register_name']),
+                info('Ochgan xodim', shift['opened_by_name']),
+                info('Ochilgan', timeText(shift['opened_at'])),
+                info(
+                  'Boshlang‘ich naqd',
+                  '${money(shift['opening_cash'])} so‘m',
+                ),
+                if (shift['closed_at'] != null) ...[
+                  info('Yopgan xodim', shift['closed_by_name']),
+                  info('Yopilgan', timeText(shift['closed_at'])),
+                  info('Z-hisobot raqami', shift['z_number']),
+                ],
+                info('Izoh', shift['note']),
+                if (shift['status'] == 'open') ...[
+                  if (session.can('shift.open'))
+                    OutlinedButton(
+                      onPressed: () => _changeShift(page, shift, close: false),
+                      child: const Text('Kassirni almashtirish'),
+                    ),
+                  if (session.can('shift.close') && session.can('shift.open'))
+                    FilledButton(
+                      onPressed: () => _changeShift(page, shift, close: true),
+                      child: const Text('Smenani yopish'),
+                    ),
+                ],
+                if (session.can('shift.open'))
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.summarize_outlined),
+                    label: Text(
+                      shift['status'] == 'closed' ? 'Z-hisobot' : 'X-hisobot',
+                    ),
+                    onPressed: () async {
+                      try {
+                        final report = await session.api.shiftReport(id);
+                        if (page.mounted) await showReport(page, report);
+                      } catch (error) {
+                        if (page.mounted) toast(page, error);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _tile(
+  Future<void> _changeShift(
     BuildContext context,
-    String title,
-    IconData icon,
-    String path,
-    String Function(Json) label,
-    String Function(Json) description, {
-    bool search = true,
-    Json filters = const {},
-    RecordAction? create,
-    RecordAction? details,
-  }) => Card(
+    Json shift, {
+    required bool close,
+  }) async {
+    final id = shift['id'] as int;
+    final user = session.user?['id'];
+    if (user is int &&
+        Checkout.hasPendingFor(session.api, session.prefs, id, user)) {
+      toast(context, 'Avval kassadagi saqlangan to‘lovni yakunlang.');
+      return;
+    }
+    try {
+      if (close) {
+        await shiftReport(context, session, close: true, shiftId: id);
+      } else {
+        await takeMobileAdminShift(context, session, shift);
+      }
+      if (context.mounted) Navigator.pop(context);
+    } catch (error) {
+      if (context.mounted) toast(context, error);
+    }
+  }
+
+  void _open(Widget page) =>
+      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+
+  Widget _tile(String title, IconData icon, VoidCallback open) => Card(
     child: ListTile(
       leading: Icon(icon),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => ManagementList(
-            session: session,
-            title: title,
-            path: path,
-            label: label,
-            description: description,
-            search: search,
-            filters: filters,
-            create: create,
-            details: details,
-          ),
-        ),
-      ),
+      onTap: open,
     ),
   );
 }
@@ -191,8 +602,15 @@ class StoreManagement extends StatelessWidget {
 typedef RecordAction = Future<void> Function(BuildContext, Json?);
 
 class AsyncDashboard extends StatefulWidget {
-  const AsyncDashboard({super.key, required this.session});
+  const AsyncDashboard({
+    super.key,
+    required this.session,
+    this.onLowStock,
+    this.onOverdue,
+    this.onOpenShifts,
+  });
   final Cashier session;
+  final VoidCallback? onLowStock, onOverdue, onOpenShifts;
 
   @override
   State<AsyncDashboard> createState() => _AsyncDashboardState();
@@ -212,9 +630,9 @@ class _AsyncDashboardState extends State<AsyncDashboard> {
         return ListTile(
           title: Text('${snapshot.error}'),
           trailing: IconButton(
-            onPressed: () => setState(
-              () => report = widget.session.api.get('reports/dashboard/'),
-            ),
+            onPressed: () => setState(() {
+              report = widget.session.api.get('reports/dashboard/');
+            }),
             tooltip: 'Qayta urinish',
             icon: const Icon(Icons.refresh),
           ),
@@ -244,12 +662,40 @@ class _AsyncDashboardState extends State<AsyncDashboard> {
                 '${money(map(data['month'])['total'])} so‘m',
               ),
               info('Mijozlar qarzi', '${money(data['debtors_total'])} so‘m'),
+              if (widget.onLowStock != null &&
+                  data.containsKey('low_stock_count'))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Qoldig‘i kam tovarlar'),
+                  subtitle: Text('${data['low_stock_count']} ta tovar'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: widget.onLowStock,
+                ),
+              if (widget.onOverdue != null && data.containsKey('overdue_count'))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Muddati o‘tgan qarzlar'),
+                  subtitle: Text('${data['overdue_count']} ta sotuv'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: widget.onOverdue,
+                ),
+              if (widget.onOpenShifts != null &&
+                  data.containsKey('open_shifts'))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ochiq smenalar'),
+                  subtitle: Text(
+                    '${rows(data['open_shifts']).length} ta smena',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: widget.onOpenShifts,
+                ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed: () => setState(
-                    () => report = widget.session.api.get('reports/dashboard/'),
-                  ),
+                  onPressed: () => setState(() {
+                    report = widget.session.api.get('reports/dashboard/');
+                  }),
                   icon: const Icon(Icons.refresh),
                   label: const Text('Yangilash'),
                 ),
@@ -274,13 +720,18 @@ class ManagementList extends StatefulWidget {
     required this.filters,
     this.create,
     this.details,
+    this.embedded = false,
+    this.showDebtFilters = false,
+    this.filterKind,
   });
 
   final Cashier session;
   final String title, path;
   final String Function(Json) label, description;
   final bool search;
+  final bool embedded, showDebtFilters;
   final Json filters;
+  final MobileManagementFilterKind? filterKind;
   final RecordAction? create, details;
 
   @override
@@ -291,16 +742,55 @@ class _ManagementListState extends State<ManagementList> {
   int page = 1;
   String query = '';
   bool busy = false;
+  late Json filters = {...widget.filters};
+  late String debtFilter = widget.filters['overdue'] == true
+      ? 'overdue'
+      : widget.filters['has_debt'] == true
+      ? 'debt'
+      : 'all';
   late Future<Object?> result = load();
 
   Future<Object?> load() => widget.session.api.get(widget.path, {
-    ...widget.filters,
+    for (final entry in filters.entries)
+      if (!widget.showDebtFilters ||
+          !{'has_debt', 'overdue'}.contains(entry.key))
+        entry.key: entry.value,
+    if (widget.showDebtFilters && debtFilter == 'debt') 'has_debt': true,
+    if (widget.showDebtFilters && debtFilter == 'overdue') 'overdue': true,
     'page_size': 30,
     'page': page,
     'search': query,
   });
 
-  void reload() => setState(() => result = load());
+  void reload() => setState(() {
+    result = load();
+  });
+
+  Future<void> chooseFilters() async {
+    final kind = widget.filterKind;
+    if (kind == null) return;
+    final selected = await showMobileManagementFilters(
+      context,
+      widget.session,
+      kind,
+      filters: filters,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      filters = selected;
+      page = 1;
+      result = load();
+    });
+  }
+
+  Widget filterButton() => IconButton(
+    tooltip: 'Filtrlar',
+    onPressed: busy ? null : chooseFilters,
+    icon: Badge(
+      isLabelVisible: filters.isNotEmpty,
+      child: const Icon(Icons.filter_list),
+    ),
+  );
 
   Future<void> run(RecordAction action, Json? row) async {
     if (busy) return;
@@ -321,31 +811,59 @@ class _ManagementListState extends State<ManagementList> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      titleSpacing: 4,
-      title: Text(
-        widget.title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      actions: [
-        IconButton(
-          onPressed: busy ? null : reload,
-          tooltip: 'Yangilash',
-          icon: const Icon(Icons.refresh),
-        ),
-        if (widget.create case final create?)
-          IconButton(
-            onPressed: busy ? null : () => run(create, null),
-            tooltip: 'Yangi',
-            icon: const Icon(Icons.add),
+    appBar: widget.embedded
+        ? null
+        : AppBar(
+            titleSpacing: 4,
+            title: Text(
+              widget.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            actions: [
+              if (widget.filterKind != null) filterButton(),
+              IconButton(
+                onPressed: busy ? null : reload,
+                tooltip: 'Yangilash',
+                icon: const Icon(Icons.refresh),
+              ),
+              if (widget.create case final create?)
+                IconButton(
+                  onPressed: busy ? null : () => run(create, null),
+                  tooltip: 'Yangi',
+                  icon: const Icon(Icons.add),
+                ),
+            ],
           ),
-      ],
-    ),
     body: SafeArea(
       child: Column(
         children: [
+          if (widget.embedded)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (widget.filterKind != null) filterButton(),
+                  IconButton(
+                    onPressed: busy ? null : reload,
+                    tooltip: 'Yangilash',
+                    icon: const Icon(Icons.refresh),
+                  ),
+                  if (widget.create case final create?)
+                    Tooltip(
+                      message: 'Yangi',
+                      excludeFromSemantics: true,
+                      child: FilledButton.icon(
+                        onPressed: busy ? null : () => run(create, null),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Yangi'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           if (widget.search)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -362,6 +880,34 @@ class _ManagementListState extends State<ManagementList> {
                 },
               ),
             ),
+          if (widget.showDebtFilters)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  for (final filter in const [
+                    ('all', 'Barchasi'),
+                    ('debt', 'Qarzdorlar'),
+                    ('overdue', 'Muddati o‘tgan'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter.$2),
+                        selected: debtFilter == filter.$1,
+                        onSelected: busy
+                            ? null
+                            : (_) {
+                                debtFilter = filter.$1;
+                                page = 1;
+                                reload();
+                              },
+                      ),
+                    ),
+                ],
+              ),
+            ),
           Expanded(
             child: FutureBuilder(
               future: result,
@@ -373,7 +919,18 @@ class _ManagementListState extends State<ManagementList> {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text('${snapshot.error}'),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('${snapshot.error}'),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: reload,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Qayta urinish'),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -433,15 +990,185 @@ class _ManagementListState extends State<ManagementList> {
   );
 }
 
-String statusName(Object? status) =>
-    const {
-      'draft': 'Qoralama',
-      'open': 'Ochiq',
-      'closed': 'Yopiq',
-      'received': 'Qabul qilingan',
-      'approved': 'Tasdiqlangan',
-      'counting': 'Sanalmoqda',
-      'completed': 'Yakunlangan',
-      'cancelled': 'Bekor qilingan',
-    }[status] ??
-    '${status ?? ''}';
+class _MobileAudit extends StatefulWidget {
+  const _MobileAudit({required this.session});
+
+  final Cashier session;
+
+  @override
+  State<_MobileAudit> createState() => _MobileAuditState();
+}
+
+class _MobileAuditState extends State<_MobileAudit> {
+  var filters = <String, Object?>{};
+
+  Future<void> filter() async {
+    var actor = '${filters['user'] ?? ''}';
+    var action = '${filters['action'] ?? ''}';
+    var entity = '${filters['entity_type'] ?? ''}';
+    DateTimeRange? range;
+    if (filters['created_at__date__gte'] case final String start) {
+      range = DateTimeRange(
+        start: DateTime.parse(start),
+        end: DateTime.parse(filters['created_at__date__lte'] as String),
+      );
+    }
+    final result = await formDialog<Json>(
+      context,
+      title: 'Audit filtrlari',
+      submitLabel: 'Qo‘llash',
+      content: (update, busy, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          input(
+            label: 'Xodim ID',
+            initial: actor,
+            enabled: !busy,
+            keyboardType: TextInputType.number,
+            change: (value) => actor = value,
+          ),
+          const SizedBox(height: 8),
+          input(
+            label: 'Amal',
+            hint: 'create, update, cancel',
+            initial: action,
+            enabled: !busy,
+            change: (value) => action = value,
+          ),
+          const SizedBox(height: 8),
+          input(
+            label: 'Obyekt turi',
+            hint: 'Sale',
+            initial: entity,
+            enabled: !busy,
+            change: (value) => entity = value,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.date_range),
+            label: Text(
+              range == null
+                  ? 'Davrni tanlash'
+                  : '${isoDate(range!.start)} — ${isoDate(range!.end)}',
+            ),
+            onPressed: busy
+                ? null
+                : () async {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime.now(),
+                      initialDateRange: range,
+                    );
+                    if (picked == null || !mounted) return;
+                    range = picked;
+                    update();
+                  },
+          ),
+          if (range != null)
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () {
+                      range = null;
+                      update();
+                    },
+              child: const Text('Davrni tozalash'),
+            ),
+        ],
+      ),
+      save: () async {
+        if (actor.trim().isNotEmpty && (int.tryParse(actor.trim()) ?? 0) < 1) {
+          throw const PosError('Xodim ID musbat butun son bo‘lishi kerak.');
+        }
+        return {
+          if (actor.trim().isNotEmpty) 'user': actor.trim(),
+          if (action.trim().isNotEmpty) 'action': action.trim(),
+          if (entity.trim().isNotEmpty) 'entity_type': entity.trim(),
+          if (range case final dates?) ...{
+            'created_at__date__gte': isoDate(dates.start),
+            'created_at__date__lte': isoDate(dates.end),
+          },
+        };
+      },
+    );
+    if (mounted && result != null) setState(() => filters = result);
+  }
+
+  Future<void> detail(BuildContext context, Json? row) async {
+    if (row == null) return;
+    const format = JsonEncoder.withIndent('  ');
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Audit tafsilotlari')),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                info('Amal', row['action'], strong: true),
+                info('Obyekt', '${row['entity_type']} #${row['entity_id']}'),
+                info(
+                  'Xodim',
+                  '${row['user_name'] ?? '—'} · ID ${row['user'] ?? '—'}',
+                ),
+                info('Vaqt', timeText(row['created_at'])),
+                info('IP', row['ip_address']),
+                for (final (title, key) in const [
+                  ('Eski qiymatlar', 'old_values'),
+                  ('Yangi qiymatlar', 'new_values'),
+                ])
+                  if (row[key] != null) ...[
+                    const SizedBox(height: 16),
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    SelectableText(format.convert(row[key])),
+                  ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.session.can('audit.view')) {
+      return const Scaffold(body: Center(child: Text('Ruxsat yo‘q.')));
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Audit jurnali'),
+        actions: [
+          IconButton(
+            tooltip: 'Audit filtrlari',
+            onPressed: filter,
+            icon: Badge(
+              isLabelVisible: filters.isNotEmpty,
+              child: const Icon(Icons.filter_list),
+            ),
+          ),
+          if (filters.isNotEmpty)
+            IconButton(
+              tooltip: 'Filtrlarni tozalash',
+              onPressed: () => setState(() => filters = {}),
+              icon: const Icon(Icons.clear),
+            ),
+        ],
+      ),
+      body: ManagementList(
+        key: ValueKey(filters.toString()),
+        session: widget.session,
+        title: 'Audit jurnali',
+        path: 'audit-logs/',
+        label: (row) => '${row['action']} · ${row['entity_type']}',
+        description: (row) =>
+            '${row['user_name'] ?? '—'} · ${timeText(row['created_at'])}',
+        search: false,
+        filters: filters,
+        embedded: true,
+        details: detail,
+      ),
+    );
+  }
+}

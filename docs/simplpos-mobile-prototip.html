@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimplPOS · Mobil prototip</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9eeeb;color:#142720;font:16px/1.45 system-ui,sans-serif}main{width:min(100%,440px);margin:auto;padding:16px}.mode{display:flex;gap:8px;margin-bottom:12px}.mode a{flex:1}a,button{color:inherit}a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 14px;text-decoration:none;border:1px solid #97aaa1;border-radius:10px;text-align:center;background:#fff}a:focus-visible{outline:3px solid #426aed;outline-offset:3px}.phone{background:#fff;min-height:630px;border:1px solid #b5c4bb;border-radius:20px;overflow:hidden}.screen{display:none;min-height:630px;flex-direction:column}.screen.active{display:flex}header,article,footer{padding:16px}header,footer{background:#f5f8f6}header{border-bottom:1px solid #dbe4df}footer{margin-top:auto;border-top:1px solid #dbe4df}h1,h2,p{margin:0 0 10px}h1{font-size:24px}h2{font-size:17px}header p,small{color:#435e51}.row{display:flex;gap:8px;align-items:center;justify-content:space-between}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stack{display:grid;gap:8px}.item{border-bottom:1px solid #dbe4df;padding:12px 0}.primary{background:#115943;color:#fff;border-color:#115943;font-weight:650}.wide{width:100%}.notice{background:#fff1ce;padding:12px;border-radius:8px}.total{font-size:25px;font-weight:750}.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.tabs a{font-size:12px;padding:4px}input{width:100%;min-height:48px;font:inherit;padding:8px;margin:5px 0 12px}.note{margin:12px 0 0;color:#435e51;font-size:13px}
+</style>
+<main>
+<nav class="mode" aria-label="Ilova rejimi"><a href="#kassa">Kassa</a><a href="#bugun">Boshqaruv</a></nav>
+<div class="phone">
+<section id="kassa" class="screen active">
+<header><h1>Sotuv</h1><p>Baraka market · 1-kassa · Smena ochiq</p><a href="#oflayn">Oflayn kassa</a></header>
+<article><div class="actions"><a href="#tovar">Skanerlash</a><a href="#tovar">Tovar qidirish</a></div><div class="item"><strong>Sut 1 L</strong><div class="row"><small>2 dona × 11 000 so‘m</small><a href="#tovar">Tahrirlash</a></div></div><div class="item"><strong>Suv 0,5 L</strong><p>1 dona × 3 000 so‘m</p></div><div class="actions"><a href="#boshqa">Mijoz va chegirma</a><a href="#smena">Smena amallari</a></div><div class="item"><a href="#sotuvlar">Cheklar</a></div></article>
+<footer><div class="row"><span>Jami · 3 dona</span><strong>25 000 so‘m</strong></div><a class="primary wide" href="#tolov">25 000 so‘m to‘lash</a></footer></section>
+<section id="tovar" class="screen"><header><a href="#kassa">Orqaga</a><h1>Tovar qidirish</h1></header><article><label>Nom yoki shtrix-kod<input placeholder="Sut"></label><div class="item"><strong>Sut 1 L</strong><p>11 000 so‘m · 9 dona qoldi</p><a href="#kassa">Savatga qo‘shish</a></div></article></section>
+<section id="tolov" class="screen"><header><a href="#kassa">Savat</a><h1>To‘lov</h1></header><article><p class="total">25 000 so‘m</p><div class="stack"><a class="primary" href="#naqd">Naqd</a><a href="#terminal">Bank terminali</a><a href="#boshqa">Boshqa usullar va nasiya</a></div></article></section>
+<section id="naqd" class="screen"><header><a href="#tolov">Orqaga</a><h1>Naqd to‘lov</h1></header><article><p class="total">25 000 so‘m</p><label>Olingan pul<input inputmode="numeric" value="25000"></label><p>Qaytim · 0 so‘m</p></article><footer><a class="primary wide" href="#chek">Sotuvni yakunlash</a></footer></section>
+<section id="terminal" class="screen"><header><a href="#tolov">Orqaga</a><h1>Bank terminali</h1></header><article><p class="total">25 000 so‘m</p><p>To‘lovni tashqi terminalda tasdiqlang.</p><a class="primary wide" href="#terminal-kutish">To‘lovni boshlash</a></article></section>
+<section id="terminal-kutish" class="screen"><header><h1>Terminal javobi</h1><p>Saqlangan to‘lov · 25 000 so‘m</p></header><article><p class="notice">Holat noma’lum bo‘lsa, terminalni tekshiring. To‘lovni takrorlamang.</p><label>Tranzaksiya raqami<input placeholder="Talab qilinganda"></label><a href="#terminal">Pul yechilmaganini tekshirdim</a></article><footer><a class="primary wide" href="#chek">Terminal tasdiqladi · Yakunlash</a></footer></section>
+<section id="boshqa" class="screen"><header><a href="#kassa">Sotuv</a><h1>Sotuv tafsilotlari</h1></header><article class="stack"><label>Mijoz<input placeholder="Ism yoki telefon"></label><label>Chegirma<input placeholder="Miqdor yoki foiz"></label><label>Aralash to‘lov yoki nasiya<input placeholder="Summa va to‘lov muddati"></label><a href="#tolov">To‘lovga qaytish</a></article></section>
+<section id="chek" class="screen"><header><h1>Sotuv yakunlandi</h1></header><article><p class="total">25 000 so‘m</p><p>Chek № S-000012</p><a href="#kassa">Chekni yopish</a></article><footer><a class="primary wide" href="#kassa">Yangi sotuv</a></footer></section>
+<section id="oflayn" class="screen"><header><a href="#kassa">Sotuv</a><h1>Oflayn kassa</h1></header><article><p class="notice">Aloqa yo‘q · 1 ta sotuv qurilmada saqlangan</p><p>Naqd · 25 000 so‘m</p><p>Oflayn sotuv muddati · bugun 22:00</p></article><footer class="stack"><a class="primary" href="#kassa">Sotuvni davom ettirish</a><a href="#smena">Sinxronlash va smenaga qaytish</a></footer></section>
+<section id="smena" class="screen"><header><a href="#kassa">Sotuv</a><h1>Smena</h1></header><article><h2>Smenani solishtirish</h2><label>Naqd kutilgan · 180 000 so‘m<input placeholder="Haqiqiy naqd summa"></label><label>Terminal kutilgan · 120 000 so‘m<input placeholder="Terminal hisobotidagi summa"></label><div class="actions"><a href="#oflayn">Oflayn navbat</a><a href="#bolimlar">Cheklar va amallar</a></div></article><footer><a class="primary wide" href="#bugun">Smenani yakunlash</a></footer></section>
+<section id="bugun" class="screen"><header><h1>Bugun</h1><p>Baraka market · Boshqaruv</p></header><article><small>Bugungi savdo</small><p class="total">2 480 000 so‘m</p><p>34 ta chek · 1 ta ochiq smena</p><h2>E’tibor kerak</h2><div class="stack"><a href="#ombor">Qoldig‘i kam · 6 ta tovar</a><a href="#nasiya">Muddati o‘tgan · 3 ta mijoz</a><a href="#smena">Ochiq smena · 1-kassa</a></div></article><footer class="tabs"><a href="#bugun" aria-current="page">Bugun</a><a href="#ombor">Ombor</a><a href="#sotuvlar">Sotuvlar</a><a href="#nasiya">Mijozlar</a><a href="#bolimlar">Bo‘limlar</a></footer></section>
+<section id="ombor" class="screen"><header><a href="#bugun">Bugun</a><h1>Ombor</h1></header><article><label>Tovar qidirish<input placeholder="Nom yoki shtrix-kod"></label><p>Filtr · Qoldig‘i kam</p><div class="item"><strong>Sut 1 L</strong><p>2 dona · 11 000 so‘m</p><a href="#tovarkartasi">Tovar kartasi</a></div><div class="actions"><a href="#tovarkartasi">Yangi tovar</a><a href="#bolimlar">Ombor amallari</a></div></article></section>
+<section id="tovarkartasi" class="screen"><header><a href="#ombor">Ombor</a><h1>Tovar kartasi</h1></header><article><label>Nomi<input value="Sut 1 L"></label><label>Chakana narx<input inputmode="numeric" value="11000"></label><p>Qoldiq · 2 dona</p><p>Qadoq, shtrix-kod, partiyalar va narx tarixi</p></article><footer><a class="primary wide" href="#ombor">Saqlash</a></footer></section>
+<section id="nasiya" class="screen"><header><a href="#bugun">Bugun</a><h1>Mijozlar va nasiya</h1></header><article><label>Mijoz qidirish<input placeholder="Ism yoki telefon"></label><div class="item"><strong>Aliyev Vali</strong><p>Muddati o‘tgan · 165 000 so‘m</p><a href="#qarz">Qarz tafsilotlari</a></div></article></section>
+<section id="qarz" class="screen"><header><a href="#nasiya">Mijozlar</a><h1>Aliyev Vali</h1></header><article><p class="total">165 000 so‘m</p><p>Ochiq qarzlar va to‘lovlar tarixi</p><label>Qisman to‘lov<input inputmode="numeric" placeholder="Summa"></label></article><footer><a class="primary wide" href="#nasiya">To‘lovni qayd etish</a></footer></section>
+<section id="sotuvlar" class="screen"><header><a href="#bugun">Bugun</a><h1>Sotuvlar va cheklar</h1></header><article><label>Chek raqami<input placeholder="S-000012"></label><div class="item"><strong>Bugun · S-000012</strong><p>25 000 so‘m · Naqd</p><a href="#chek">Chekni ochish</a></div><a href="#smena">Smenalar va hisobotlar</a></article></section>
+<section id="bolimlar" class="screen"><header><a href="#bugun">Bugun</a><h1>Bo‘limlar</h1></header><article class="stack"><a href="#ombor">Katalog, qoldiq va kirim</a><a href="#smena">Sotuvlar, qaytarishlar va smenalar</a><a href="#nasiya">Mijozlar va to‘lovlar</a><div class="item">Hisobotlar va xodimlar</div><div class="item">Sozlamalar va audit</div></article></section>
+</div>
+<p class="note">Interaktiv eskiz. Raqamlar namuna uchun, o‘zgarishlar serverga yuborilmaydi.</p>
+</main>
+<script>
+function showScreen(){
+  const target=document.getElementById(location.hash.slice(1)) || document.getElementById('kassa');
+  if(!target.classList.contains('screen'))return;
+  document.querySelectorAll('.screen').forEach(screen=>screen.classList.toggle('active',screen===target));
+  const heading=target.querySelector('h1');
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',showScreen);
+showScreen();
+</script>
+</html>
