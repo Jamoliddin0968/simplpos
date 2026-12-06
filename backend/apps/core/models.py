@@ -127,10 +127,7 @@ class AuditLog(CreatedModel):
     entity_id = models.BigIntegerField(null=True, blank=True)
     old_values = models.JSONField(null=True, blank=True)
     new_values = models.JSONField(null=True, blank=True)
-    cash_register = models.ForeignKey(
-        "cashbox.CashRegister", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
-    )
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)  # RequestContextMiddleware orqali
 
     class Meta:
         ordering = ["-id"]

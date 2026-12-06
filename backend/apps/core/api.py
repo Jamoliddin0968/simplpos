@@ -8,12 +8,12 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.exceptions import BusinessError
-from apps.core.utils import D, r2
+from apps.core.utils import D, audit, r2
 
 from .models import AuditLog, Store
 from apps.sales.models import SALE_ACTIVE_STATUSES
@@ -38,11 +38,19 @@ class StoreView(APIView):
 
     def put(self, request):
         if not request.user.has_code("settings.manage"):
-            raise BusinessError("Sozlamalarni o'zgartirishga ruxsatingiz yo'q.")
-        s = StoreSerializer(Store.load(), data=request.data, partial=True)
+            raise PermissionDenied("Sozlamalarni o'zgartirishga ruxsatingiz yo'q.")
+        store = Store.load()
+        before = StoreSerializer(store).data
+        s = StoreSerializer(store, data=request.data, partial=True)
         s.is_valid(raise_exception=True)
         s.save()
-        return Response(s.data)
+        after = s.data
+        # Jurnalga faqat haqiqatan o'zgargan maydonlar yoziladi
+        changed = [k for k in s.validated_data if before.get(k) != after.get(k)]
+        if changed:
+            audit(request.user, "update", store, request=request,
+                  old={k: before.get(k) for k in changed}, new={k: after.get(k) for k in changed})
+        return Response(after)
 
     patch = put
 
@@ -66,9 +74,24 @@ class AuditLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 # ---------------- Hisobotlar ----------------
 
 
+MAX_REPORT_DAYS = 366  # bitta hisobot davri (og'ir so'rovlardan himoya)
+
+
 class ReportPeriodSerializer(serializers.Serializer):
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+
+
+class ProfitReportParamsSerializer(ReportPeriodSerializer):
+    group_by = serializers.ChoiceField(choices=("product", "category", "day"), required=False, default="product")
+
+
+class AbcReportParamsSerializer(ReportPeriodSerializer):
+    dead_days = serializers.IntegerField(required=False, default=30, min_value=1, max_value=3650)
+
+
+class StockBalanceParamsSerializer(serializers.Serializer):
+    category = serializers.IntegerField(required=False, min_value=1)
 
 
 class PeriodReportSerializer(serializers.Serializer):
@@ -86,17 +109,29 @@ class AbcReportSerializer(PeriodReportSerializer):
     dead_stock = serializers.ListField(child=serializers.DictField())
 
 
-def _period(request, default_days=30):
-    data = {key: request.query_params[key] for key in ("date_from", "date_to") if request.query_params.get(key)}
-    period = ReportPeriodSerializer(data=data)
-    period.is_valid(raise_exception=True)
-    date_to = period.validated_data.get("date_to") or timezone.localdate()
-    date_from = period.validated_data.get("date_from")
+def _query_params(request, serializer_class):
+    """So'rov parametrlarini serializer orqali tekshiradi (noto'g'ri qiymat -> 400, 500 emas)."""
+    fields = serializer_class().fields
+    data = {key: request.query_params[key] for key in fields if request.query_params.get(key)}
+    params = serializer_class(data=data)
+    params.is_valid(raise_exception=True)
+    return params.validated_data
+
+
+def _period(request, default_days=30, serializer_class=ReportPeriodSerializer):
+    """(date_from, date_to, boshqa parametrlar). Davr MAX_REPORT_DAYS kundan oshmaydi."""
+    params = dict(_query_params(request, serializer_class))
+    date_to = params.pop("date_to", None) or timezone.localdate()
+    date_from = params.pop("date_from", None)
     if date_from is None:
         date_from = date_to - timedelta(days=min(default_days - 1, date_to.toordinal() - 1))
     if date_from > date_to:
         raise serializers.ValidationError({"date_to": "Tugash sanasi boshlanish sanasidan oldin bo'lmasligi kerak."})
-    return date_from, date_to
+    if (date_to - date_from).days + 1 > MAX_REPORT_DAYS:
+        raise serializers.ValidationError(
+            {"date_from": f"Hisobot davri {MAX_REPORT_DAYS} kundan oshmasligi kerak. Qisqaroq davr tanlang."}
+        )
+    return date_from, date_to, params
 
 
 def _sale_items(date_from, date_to):
@@ -116,6 +151,11 @@ def _return_items(date_from, date_to):
 
 
 def _profit_rows(date_from, date_to, key, label):
+    """Davrdagi sotuvlar minus shu davrdagi qaytarishlar, `key` bo'yicha guruhlangan.
+
+    Kalitlar birlashmasi olinadi: davrda sotuvi bo'lmagan, lekin qaytarilgan tovar/kategoriya ham
+    (manfiy miqdor va tushum bilan) qatorga chiqadi — aks holda jami tushum va foyda oshib ketadi.
+    """
     sold = {
         r[key]: r
         for r in _sale_items(date_from, date_to).values(key, label).annotate(
@@ -124,25 +164,47 @@ def _profit_rows(date_from, date_to, key, label):
     }
     returned = {
         r["k"]: r
-        for r in _return_items(date_from, date_to).annotate(k=F(f"sale_item__{key}")).values("k").annotate(
-            qty=Sum("base_quantity"), revenue=Sum("amount"), cost=Sum("cost_amount")
-        )
+        for r in _return_items(date_from, date_to)
+        .annotate(k=F(f"sale_item__{key}"), n=F(f"sale_item__{label}"))
+        .values("k", "n")
+        .annotate(qty=Sum("base_quantity"), revenue=Sum("amount"), cost=Sum("cost_amount"))
     }
     rows = []
-    for k, r in sold.items():
-        ret = returned.get(k, {})
-        revenue = D(r["revenue"]) - D(ret.get("revenue"))
-        cost = D(r["cost"]) - D(ret.get("cost"))
+    for k in sold.keys() | returned.keys():
+        r, ret = sold.get(k, {}), returned.get(k, {})
+        revenue = D(r.get("revenue")) - D(ret.get("revenue"))
+        cost = D(r.get("cost")) - D(ret.get("cost"))
         rows.append({
             "id": k,
-            "name": r[label] or "—",
-            "quantity": D(r["qty"]) - D(ret.get("qty")),
+            "name": r.get(label) or ret.get("n") or "—",
+            "quantity": D(r.get("qty")) - D(ret.get("qty")),
             "revenue": r2(revenue),
             "cost": r2(cost),
             "profit": r2(revenue - cost),
             "margin_percent": r2((revenue - cost) * 100 / revenue) if revenue else ZERO_DEC,
         })
-    rows.sort(key=lambda x: x["profit"], reverse=True)
+    rows.sort(key=lambda x: (x["profit"], str(x["id"])), reverse=True)
+    return rows
+
+
+def _profit_rows_by_day(date_from, date_to):
+    """Kunlar bo'yicha: sotuv kuni — haqiqiy sotuv vaqti (oflayn sotuvda offline_occurred_at)."""
+    sold = {
+        r["d"]: r
+        for r in _sale_items(date_from, date_to).annotate(d=TruncDate("sale_time")).values("d").annotate(
+            revenue=Sum("net_total"), cost=Sum("cost_amount"))
+    }
+    returned = {
+        r["d"]: r
+        for r in _return_items(date_from, date_to).annotate(d=TruncDate("sale_return__created_at")).values("d").annotate(
+            revenue=Sum("amount"), cost=Sum("cost_amount"))
+    }
+    rows = []
+    for d in sorted(sold.keys() | returned.keys()):
+        r, ret = sold.get(d, {}), returned.get(d, {})
+        rev = D(r.get("revenue")) - D(ret.get("revenue"))
+        cost = D(r.get("cost")) - D(ret.get("cost"))
+        rows.append({"id": str(d), "name": str(d), "revenue": r2(rev), "cost": r2(cost), "profit": r2(rev - cost)})
     return rows
 
 
@@ -225,26 +287,17 @@ class ProfitReportView(ReportView):
 
     perm = "report.profit"
 
-    @extend_schema(parameters=[ReportPeriodSerializer], responses=ProfitReportSerializer)
+    @extend_schema(parameters=[ProfitReportParamsSerializer], responses=ProfitReportSerializer)
     def get(self, request):
         from apps.cashbox.models import Expense
         from apps.inventory.models import Inventory, WriteOff
 
-        date_from, date_to = _period(request)
-        group_by = request.query_params.get("group_by", "product")
+        date_from, date_to, params = _period(request, serializer_class=ProfitReportParamsSerializer)
+        group_by = params["group_by"]
         if group_by == "category":
             rows = _profit_rows(date_from, date_to, "product__category_id", "product__category__name")
         elif group_by == "day":
-            rows = []
-            sold = _sale_items(date_from, date_to).annotate(d=TruncDate("sale__created_at")).values("d").annotate(
-                revenue=Sum("net_total"), cost=Sum("cost_amount"))
-            ret = {r["d"]: r for r in _return_items(date_from, date_to).annotate(d=TruncDate("sale_return__created_at"))
-                   .values("d").annotate(revenue=Sum("amount"), cost=Sum("cost_amount"))}
-            for r in sold:
-                rr = ret.get(r["d"], {})
-                rev, cost = D(r["revenue"]) - D(rr.get("revenue")), D(r["cost"]) - D(rr.get("cost"))
-                rows.append({"id": str(r["d"]), "name": str(r["d"]), "revenue": r2(rev), "cost": r2(cost), "profit": r2(rev - cost)})
-            rows.sort(key=lambda x: x["id"])
+            rows = _profit_rows_by_day(date_from, date_to)
         else:
             rows = _profit_rows(date_from, date_to, "product_id", "product__name")
 
@@ -281,7 +334,7 @@ class CashierReportView(ReportView):
     def get(self, request):
         from apps.sales.models import Sale, SaleReturn
 
-        date_from, date_to = _period(request)
+        date_from, date_to, _ = _period(request)
         base = Sale.objects.annotate(sale_time=Coalesce("offline_occurred_at", "created_at")).filter(
             sale_time__date__range=(date_from, date_to),
         )
@@ -302,11 +355,20 @@ class CashierReportView(ReportView):
                 "cancelled_count": r["cancelled"],
                 "returns_total": ZERO_DEC,
             }
-        for r in SaleReturn.objects.filter(created_at__date__gte=date_from, created_at__date__lte=date_to).values("user_id").annotate(
-            total=Sum("total_amount")
-        ):
-            if r["user_id"] in rows:
-                rows[r["user_id"]]["returns_total"] = D(r["total"])
+        returns = SaleReturn.objects.filter(created_at__date__gte=date_from, created_at__date__lte=date_to)
+        for r in returns.values("user_id", "user__full_name", "user__username").annotate(total=Sum("total_amount")):
+            # Davrda sotuvi bo'lmagan, lekin qaytarish qilgan xodim ham hisobotga chiqadi
+            row = rows.setdefault(r["user_id"], {
+                "cashier_id": r["user_id"],
+                "cashier": r["user__full_name"] or r["user__username"],
+                "sales_count": 0,
+                "sales_total": ZERO_DEC,
+                "discount_total": ZERO_DEC,
+                "average_check": ZERO_DEC,
+                "cancelled_count": 0,
+                "returns_total": ZERO_DEC,
+            })
+            row["returns_total"] = D(r["total"])
         return Response({"date_from": date_from, "date_to": date_to, "rows": sorted(rows.values(), key=lambda x: -x["sales_total"])})
 
 
@@ -315,24 +377,26 @@ class AbcReportView(ReportView):
 
     perm = "report.sales"
 
-    @extend_schema(parameters=[ReportPeriodSerializer], responses=AbcReportSerializer)
+    @extend_schema(parameters=[AbcReportParamsSerializer], responses=AbcReportSerializer)
     def get(self, request):
         from apps.catalog.models import Product
 
-        date_from, date_to = _period(request, 90)
+        date_from, date_to, params = _period(request, 90, serializer_class=AbcReportParamsSerializer)
         rows = _profit_rows(date_from, date_to, "product_id", "product__name")
-        rows.sort(key=lambda x: x["revenue"], reverse=True)
-        total = sum((r["revenue"] for r in rows), ZERO_DEC) or Decimal("1")
+        rows.sort(key=lambda x: (x["revenue"], str(x["id"])), reverse=True)
+        # Ulush faqat musbat sof tushum bo'yicha: faqat qaytarilgan (manfiy) tovarlar guruhlarni buzmasin
+        total = sum((r["revenue"] for r in rows if r["revenue"] > 0), ZERO_DEC) or Decimal("1")
         cum = ZERO_DEC
         for r in rows:
-            cum += r["revenue"]
+            if r["revenue"] > 0:
+                cum += r["revenue"]
             share = cum * 100 / total
             r["share_percent"] = r2(r["revenue"] * 100 / total)
             r["cumulative_percent"] = r2(share)
-            r["abc"] = "A" if share <= 80 else ("B" if share <= 95 else "C")
+            r["abc"] = "A" if r["revenue"] > 0 and share <= 80 else ("B" if r["revenue"] > 0 and share <= 95 else "C")
             if not request.user.has_code("report.profit"):
                 r.pop("cost"), r.pop("profit"), r.pop("margin_percent")
-        dead_days = int(request.query_params.get("dead_days") or 30)
+        dead_days = params["dead_days"]
         since = timezone.now() - timedelta(days=dead_days)
         dead = (
             Product.objects.filter(is_active=True, stock__quantity__gt=0)
@@ -348,7 +412,7 @@ class StockReportView(ReportView):
     perm = "report.stock"
 
     @extend_schema(responses=inline_serializer("StockReport", fields={
-        "total_value": serializers.FloatField(),
+        "total_value": serializers.FloatField(allow_null=True),
         "products_in_stock": serializers.IntegerField(),
         "by_category": serializers.ListField(child=serializers.DictField()),
         "low_stock": serializers.ListField(child=serializers.DictField()),
@@ -371,8 +435,15 @@ class StockReportView(ReportView):
         low = Product.objects.filter(is_active=True, min_stock__gt=0, stock__quantity__lt=F("min_stock")).values(
             "id", "name", "min_stock", stock_quantity=F("stock__quantity"))
         expiring = batches.filter(expiry_date__lte=warn).select_related("product", "stock").order_by("expiry_date")
+        # Tannarxdagi qiymatlar faqat `stock.view_cost` ruxsati borlarga (StockBalanceView bilan bir xil qoida)
+        show_cost = request.user.has_code("stock.view_cost")
+        if not show_cost:
+            for c in by_category:
+                c["value"] = None
+            # Qiymat bo'yicha tartib ham tannarx haqida ma'lumot beradi
+            by_category.sort(key=lambda c: (-c["items"], c["product__category__name"] or ""))
         return Response({
-            "total_value": D(batches.aggregate(v=Sum(value_expr))["v"]),
+            "total_value": D(batches.aggregate(v=Sum(value_expr))["v"]) if show_cost else None,
             "products_in_stock": Product.objects.filter(stock__quantity__gt=0).count(),
             "by_category": by_category,
             "low_stock": list(low[:500]),
@@ -380,7 +451,7 @@ class StockReportView(ReportView):
                 {
                     "batch_id": b.id, "product_id": b.product_id, "product": b.product.name, "expiry_date": b.expiry_date,
                     "days_left": (b.expiry_date - today).days, "remaining_quantity": b.remaining_quantity,
-                    "value": r2(b.remaining_quantity * b.cost_price),
+                    "value": r2(b.remaining_quantity * b.cost_price) if show_cost else None,
                 }
                 for b in expiring[:500]
             ],
@@ -438,8 +509,9 @@ class StockBalanceView(ReportView):
         if p.get("search"):
             s = p["search"].strip()
             qs = qs.filter(Q(name__icontains=s) | Q(sku__icontains=s) | Q(packages__barcodes__barcode=s)).distinct()
-        if p.get("category"):
-            qs = qs.filter(category_id=p["category"])
+        params = _query_params(request, StockBalanceParamsSerializer)  # noto'g'ri category -> 400
+        if params.get("category"):
+            qs = qs.filter(category_id=params["category"])
         if p.get("in_stock") in ("1", "true"):
             qs = qs.filter(on_hand__gt=0)
         if p.get("low") in ("1", "true"):

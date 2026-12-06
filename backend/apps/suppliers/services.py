@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from apps.cashbox.services import lock_open_shift
+from apps.cashbox.services import lock_open_shift, require_cashier
 from apps.catalog.models import PriceHistory, PriceType
 from apps.catalog.services import set_price
 from apps.core.exceptions import BusinessError
@@ -83,14 +83,51 @@ def receive_purchase(purchase: Purchase, user) -> Purchase:
 
 
 @transaction.atomic
-def cancel_purchase(purchase: Purchase, user) -> Purchase:
-    """Qoralamani bekor qilish. Qabul qilingan kirim uchun — ta'minotchiga qaytarish qiling."""
+def lock_draft_purchase(purchase: Purchase, message="Faqat qoralama kirim tahrirlanadi.") -> Purchase:
+    """Qoralama kirimni bloklab qayta o'qiydi. Bloksiz nusxa bilan saqlash parallel `receive`
+    natijasini (holat, qabul qilgan) qoralamaga qaytarib yuborardi."""
     purchase = Purchase.objects.select_for_update().get(pk=purchase.pk)
     if purchase.status != Purchase.Status.DRAFT:
-        raise BusinessError("Qabul qilingan kirimni bekor qilib bo'lmaydi — ta'minotchiga qaytarish qiling.")
+        raise BusinessError(message)
+    return purchase
+
+
+@transaction.atomic
+def cancel_purchase(purchase: Purchase, user) -> Purchase:
+    """Qoralamani bekor qilish. Qabul qilingan kirim uchun — ta'minotchiga qaytarish qiling."""
+    purchase = lock_draft_purchase(purchase, "Qabul qilingan kirimni bekor qilib bo'lmaydi — ta'minotchiga qaytarish qiling.")
     purchase.status = Purchase.Status.CANCELLED
     purchase.save(update_fields=["status", "updated_at"])
     return purchase
+
+
+@transaction.atomic
+def lock_draft_return(sr: SupplierReturn, message="Faqat qoralama tahrirlanadi.") -> SupplierReturn:
+    """Qoralama qaytarishni bloklab qayta o'qiydi (yakunlangan hujjat qoralamaga qaytib, ikkinchi marta
+    yakunlanmasligi uchun)."""
+    sr = SupplierReturn.objects.select_for_update().get(pk=sr.pk)
+    if sr.status != SupplierReturn.Status.DRAFT:
+        raise BusinessError(message)
+    return sr
+
+
+@transaction.atomic
+def cancel_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
+    sr = lock_draft_return(sr, "Faqat qoralama bekor qilinadi.")
+    sr.status = SupplierReturn.Status.CANCELLED
+    sr.save(update_fields=["status", "updated_at"])
+    return sr
+
+
+@transaction.atomic
+def adjust_balance(supplier: Supplier, amount, *, user, note, opening=False) -> SupplierTransaction:
+    if r2(amount) == 0:
+        raise BusinessError("Tuzatish summasi nol bo'lmasligi kerak.")
+    supplier = lock_supplier(supplier.pk)
+    if opening and supplier.transactions.filter(type=SupplierTransaction.Type.OPENING_BALANCE).exists():
+        raise BusinessError("Boshlang'ich qoldiq allaqachon kiritilgan. O'zgartirish uchun tuzatish kiriting.")
+    ttype = SupplierTransaction.Type.OPENING_BALANCE if opening else SupplierTransaction.Type.ADJUSTMENT
+    return post_transaction(supplier, ttype, amount, user=user, note=note)
 
 
 @transaction.atomic
@@ -98,10 +135,18 @@ def pay_supplier(supplier: Supplier, *, payment_method, amount, user, purchase=N
     amount = r2(amount)
     if amount <= 0:
         raise BusinessError("Summa musbat bo'lishi kerak.")
-    if purchase and purchase.supplier_id != supplier.id:
-        raise BusinessError("Kirim boshqa ta'minotchiga tegishli.")
+    if purchase is not None:
+        # Qabul qilingan kirim holati boshqa o'zgarmaydi, shuning uchun bloklash shart emas
+        purchase = Purchase.objects.get(pk=purchase.pk)
+        if purchase.supplier_id != supplier.id:
+            raise BusinessError("Kirim boshqa ta'minotchiga tegishli.")
+        if purchase.status != Purchase.Status.RECEIVED:
+            raise BusinessError("To'lov faqat qabul qilingan kirimga bog'lanadi.")
     if shift is not None:
+        # Naqd to'lov smena kassasidan chiqadi — faqat smenaning hozirgi kassiri yozadi, aks holda
+        # boshqa kassirning Z-hisobotida kamomad chiqadi. Smenasiz (back-office) to'lov ruxsat etiladi.
         shift = lock_open_shift(shift.pk)
+        require_cashier(shift, user)
     supplier = lock_supplier(supplier.pk)
     payment = SupplierPayment.objects.create(
         number=DocumentSequence.next("supplier_payment"),

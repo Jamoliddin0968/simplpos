@@ -2,21 +2,47 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django_filters import rest_framework as df
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence, Store
-from apps.core.utils import r2
 
 from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff, WriteOffItem
-from .services import approve_write_off, cancel_inventory, complete_inventory, create_inventory, save_inventory_counts, start_inventory
+from .services import (
+    approve_write_off,
+    cancel_inventory,
+    cancel_write_off,
+    complete_inventory,
+    create_inventory,
+    lock_draft_write_off,
+    save_inventory_counts,
+    start_inventory,
+)
 
 
-class BatchSerializer(serializers.ModelSerializer):
+class HideCostMixin:
+    """`stock.view_cost` ruxsati bo'lmasa tannarx va undan hisoblangan summalar javobdan olib tashlanadi
+    (catalog.api.ProductListSerializer bilan bir xil qoida). Ichki serializerlar ham `request`ni
+    ildiz serializer kontekstidan oladi."""
+
+    cost_fields: tuple[str, ...] = ()
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        request = self.context.get("request")
+        if request and not request.user.has_code("stock.view_cost"):
+            for f in self.cost_fields:
+                data.pop(f, None)
+        return data
+
+
+class BatchSerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("cost_price",)
+
     product_name = serializers.CharField(source="product.name", read_only=True)
     days_left = serializers.SerializerMethodField()
 
@@ -65,7 +91,8 @@ class BatchViewSet(viewsets.ReadOnlyModelViewSet):
     required_perms = {"*": "report.stock"}
 
 
-class StockMovementSerializer(serializers.ModelSerializer):
+class StockMovementSerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("cost_price",)
     product_name = serializers.CharField(source="product.name", read_only=True)
     user_name = serializers.CharField(source="user.__str__", read_only=True)
     type_display = serializers.CharField(source="get_type_display", read_only=True)
@@ -94,7 +121,8 @@ class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
 # ---------------- Inventarizatsiya ----------------
 
 
-class InventoryItemSerializer(serializers.ModelSerializer):
+class InventoryItemSerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("cost_price", "difference_amount")
     product_name = serializers.CharField(source="product.name", read_only=True)
     batch_expiry = serializers.DateField(source="batch.expiry_date", read_only=True, default=None)
 
@@ -114,10 +142,15 @@ class InventoryCountSerializer(serializers.Serializer):
     )
 
 
-class InventorySerializer(serializers.ModelSerializer):
+class InventorySerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("shortage_amount", "surplus_amount")
     responsible_user_name = serializers.CharField(source="responsible_user.__str__", read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True, default=None)
-    items_count = serializers.IntegerField(source="items.count", read_only=True)
+    items_count = serializers.SerializerMethodField()
+
+    def get_items_count(self, obj) -> int:
+        # Ro'yxatda annotate qilingan; yaratish/boshlash javobida — alohida so'rov
+        return obj.items_count if hasattr(obj, "items_count") else obj.items.count()
 
     class Meta:
         model = Inventory
@@ -129,7 +162,7 @@ class InventorySerializer(serializers.ModelSerializer):
 
 
 class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
-    queryset = Inventory.objects.select_related("responsible_user", "category")
+    queryset = Inventory.objects.select_related("responsible_user", "category").annotate(items_count=Count("items")).order_by("-id")
     serializer_class = InventorySerializer
     filterset_fields = ["status"]
     required_perms = {"*": "inventory.manage"}
@@ -157,7 +190,9 @@ class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
         if search:
             qs = qs.filter(product__name__icontains=search)
         page = self.paginate_queryset(qs)
-        return self.get_paginated_response(InventoryItemSerializer(page, many=True).data)
+        return self.get_paginated_response(
+            InventoryItemSerializer(page, many=True, context=self.get_serializer_context()).data
+        )
 
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
@@ -171,7 +206,8 @@ class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
 # ---------------- Hisobdan chiqarish ----------------
 
 
-class WriteOffItemSerializer(serializers.ModelSerializer):
+class WriteOffItemSerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("cost_price", "total")
     product_name = serializers.CharField(source="product.name", read_only=True)
     batch_expiry = serializers.DateField(source="batch.expiry_date", read_only=True, default=None)
 
@@ -181,7 +217,8 @@ class WriteOffItemSerializer(serializers.ModelSerializer):
         read_only_fields = ["cost_price", "total"]
 
 
-class WriteOffSerializer(serializers.ModelSerializer):
+class WriteOffSerializer(HideCostMixin, serializers.ModelSerializer):
+    cost_fields = ("total_amount",)
     items = WriteOffItemSerializer(many=True)
     created_by_name = serializers.CharField(source="created_by.__str__", read_only=True)
     approved_by_name = serializers.CharField(source="approved_by.__str__", read_only=True, default=None)
@@ -213,12 +250,12 @@ class WriteOffSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated):
-        if instance.status != WriteOff.Status.DRAFT:
-            raise BusinessError("Faqat qoralama tahrirlanadi.")
+        # Bloklangan yangi nusxa: parallel tasdiqlangan hujjat rad etiladi, faqat tahrirlangan maydonlar yoziladi
+        instance = lock_draft_write_off(instance)
         items = validated.pop("items", None)
         for k, v in validated.items():
             setattr(instance, k, v)
-        instance.save()
+        instance.save(update_fields=[*validated, "updated_at"])
         if items is not None:
             instance.items.all().delete()
             WriteOffItem.objects.bulk_create(
@@ -243,9 +280,4 @@ class WriteOffViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        wo = self.get_object()
-        if wo.status != WriteOff.Status.DRAFT:
-            raise BusinessError("Faqat qoralama bekor qilinadi.")
-        wo.status = WriteOff.Status.CANCELLED
-        wo.save(update_fields=["status", "updated_at"])
-        return Response(self.get_serializer(wo).data)
+        return Response(self.get_serializer(cancel_write_off(self.get_object(), request.user)).data)

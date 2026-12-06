@@ -41,12 +41,30 @@ class PriceTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = PriceType
         fields = ["id", "name", "is_default"]
+        # one_default_price_type cheklovini DRF avtomatik tekshirib, standartni almashtirishni bloklardi;
+        # eski standart perform_save da tushiriladi
+        validators = []
+        extra_kwargs = {"is_default": {"validators": []}}
+
+    def validate_is_default(self, value):
+        # Standart narx turisiz narx aniqlanmaydi; boshqa turni standart qilish orqali almashtiriladi
+        if not value and self.instance is not None and self.instance.is_default:
+            raise serializers.ValidationError(
+                "Standart narx turini o'chirib bo'lmaydi. Boshqa narx turini standart qiling."
+            )
+        return value
 
 
 class ScaleBarcodeFormatSerializer(serializers.ModelSerializer):
     class Meta:
         model = ScaleBarcodeFormat
         fields = ["id", "prefix", "plu_length", "value_type", "value_length", "divisor", "is_active"]
+
+    def validate_divisor(self, value):
+        # 0 bo'luvchi tarozi kodini o'qishda nolga bo'lish xatosini beradi
+        if value is None or value < 1:
+            raise serializers.ValidationError("Bo'luvchi kamida 1 bo'lishi kerak.")
+        return value
 
 
 class PriceSerializer(serializers.ModelSerializer):
@@ -145,7 +163,8 @@ class ProductSerializer(ProductListSerializer):
     def create(self, validated):
         packages = validated.pop("packages")
         product = Product.objects.create(**validated)
-        self._save_packages(product, packages)
+        # yangi tovarning boshlang'ich narxlari product.manage bilan kiritiladi
+        self._save_packages(product, packages, creating=True)
         return product
 
     @transaction.atomic
@@ -158,10 +177,19 @@ class ProductSerializer(ProductListSerializer):
             self._save_packages(instance, packages)
         return instance
 
-    def _save_packages(self, product, packages):
+    def _save_packages(self, product, packages, creating=False):
         user = self.context["request"].user
+        can_change_price = user.has_code("price.change")
         existing = {p.id: p for p in product.packages.all()}
-        keep_ids = set()
+        # Olib tashlangan qadoqlar avval nofaol qilinadi va shtrix-kodlari bo'shatiladi: aks holda kodni
+        # yangi qadoqqa o'tkazib bo'lmasdi ("boshqa tovarda bor"), skaner esa o'lik qadoqni topardi
+        incoming_ids = {d.get("id") for d in packages if d.get("id")}
+        for pid, pkg in existing.items():
+            if pid not in incoming_ids:
+                pkg.barcodes.all().delete()
+                if pkg.is_active:
+                    pkg.is_active = False
+                    pkg.save(update_fields=["is_active"])
         # asosiy qadoq unique cheklovi uchun avval eskisini tushiramiz
         product.packages.filter(is_base=True).update(is_base=False)
         for data in packages:
@@ -170,13 +198,22 @@ class ProductSerializer(ProductListSerializer):
             pid = data.pop("id", None)
             if pid and pid in existing:
                 pkg = existing[pid]
+                # Nisbat o'zgarsa birlik narxi ham o'zgaradi — bu ham narx o'zgarishi
+                if (
+                    "ratio" in data
+                    and not can_change_price
+                    and Decimal(data["ratio"]).quantize(Decimal("0.001")) != Decimal(pkg.ratio).quantize(Decimal("0.001"))
+                    and pkg.prices.exists()
+                ):
+                    raise BusinessError("Narxli qadoq nisbatini o'zgartirishga ruxsatingiz yo'q (narxni o'zgartirish huquqi kerak).")
                 for k, v in data.items():
                     setattr(pkg, k, v)
                 pkg.save()
             else:
                 pkg = ProductPackage.objects.create(product=product, **data)
-            keep_ids.add(pkg.id)
             if barcodes is not None:
+                # Ilgari nofaol qilingan qadoqlarda qolib ketgan kodlar ham bo'shatiladi
+                ProductBarcode.objects.filter(barcode__in=barcodes, package__is_active=False).exclude(package=pkg).delete()
                 taken = ProductBarcode.objects.filter(barcode__in=barcodes).exclude(package=pkg).first()
                 if taken:
                     raise BusinessError(f"Shtrix-kod {taken.barcode} boshqa tovarda bor: {taken.package}.")
@@ -184,19 +221,17 @@ class ProductSerializer(ProductListSerializer):
                 have = set(pkg.barcodes.values_list("barcode", flat=True))
                 ProductBarcode.objects.bulk_create([ProductBarcode(package=pkg, barcode=c) for c in barcodes if c not in have])
             if prices is not None:
-                self._save_prices(pkg, prices, user)
-        for pid, pkg in existing.items():
-            if pid not in keep_ids:
-                pkg.is_active = False
-                pkg.save(update_fields=["is_active"])
+                self._save_prices(pkg, prices, user, creating=creating)
 
-    def _save_prices(self, pkg, prices, user):
+    def _save_prices(self, pkg, prices, user, creating=False):
         current = {(p.price_type_id, p.min_quantity): p.price for p in pkg.prices.all()}
         wanted = {(p["price_type"].id, Decimal(p.get("min_quantity") or 1).quantize(Decimal("0.001"))): p for p in prices}
         changed = any(current.get(k) != Decimal(v["price"]).quantize(Decimal("0.01")) for k, v in wanted.items()) or any(
             k not in wanted for k in current
         )
-        if changed and current and not user.has_code("price.change"):
+        # Faqat yangi tovarning boshlang'ich narxlari huquqsiz kiritiladi. Mavjud tovarga yangi qadoq
+        # (masalan, yangi asosiy qadoq 1 so'mdan) qo'shish ham narx o'zgarishi hisoblanadi.
+        if changed and not creating and not user.has_code("price.change"):
             raise BusinessError("Narxni o'zgartirishga ruxsatingiz yo'q.")
         for (pt_id, minq), p in wanted.items():
             set_price(pkg, p["price_type"], p["price"], user=user, min_quantity=minq)
@@ -244,9 +279,17 @@ class PriceTypeViewSet(viewsets.ModelViewSet):
     def perform_save(self, serializer):
         if serializer.validated_data.get("is_default"):
             PriceType.objects.filter(is_default=True).update(is_default=False)
+        elif not PriceType.objects.filter(is_default=True).exists():
+            # standart tur umuman yo'q bo'lsa, saqlanayotgan tur standart bo'ladi
+            serializer.validated_data["is_default"] = True
         serializer.save()
 
     perform_create = perform_update = perform_save
+
+    def perform_destroy(self, instance):
+        if instance.is_default:
+            raise BusinessError("Standart narx turini o'chirib bo'lmaydi. Avval boshqa narx turini standart qiling.")
+        instance.delete()
 
 
 class ScaleBarcodeFormatViewSet(viewsets.ModelViewSet):

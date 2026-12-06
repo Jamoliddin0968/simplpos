@@ -108,6 +108,8 @@ class SaleInSerializer(QuoteInSerializer):
     debt_due_date = serializers.DateField(required=False, allow_null=True)
     note = serializers.CharField(required=False, allow_blank=True, default="")
     idempotency_key = serializers.UUIDField(required=False, write_only=True)
+    # Kassada ko'rsatilgan (oxirgi quote) summa. Berilsa va server summasidan farq qilsa — `total_changed` xatosi.
+    expected_total = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, allow_null=True)
 
 
 class ReturnLineSerializer(serializers.Serializer):
@@ -191,7 +193,8 @@ class SaleFilter(df.FilterSet):
         fields = ["status", "cashier", "customer", "shift", "shift__cash_register"]
 
     def filter_has_debt(self, qs, name, value):
-        return qs.filter(debt_amount__gt=F("debt_paid_amount")) if value else qs
+        # Bekor qilingan chekning qarzi mijozdan olib tashlangan — qarzdorlar ro'yxatida chiqmasin
+        return qs.filter(status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount")) if value else qs
 
     def filter_overdue(self, qs, name, value):
         from django.utils import timezone
@@ -213,11 +216,22 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             sale_time=Coalesce("offline_occurred_at", "created_at"),
         )
         if self.action == "retrieve":
-            qs = qs.prefetch_related("items__product", "items__package", "items__promotion", "items__markings",
-                                     "payments__payment_method", "returns")
+            qs = self._with_details(qs)
         if not self.request.user.has_code("sale.view_all"):
             qs = qs.filter(cashier=self.request.user)
         return qs
+
+    @staticmethod
+    def _with_details(qs):
+        """SaleDetailSerializer uchun kerakli bog'lanishlar (har qator uchun alohida so'rov bo'lmasin)."""
+        return qs.select_related(
+            "cashier", "customer", "shift__cash_register", "price_type", "receipt_promotion", "discount_approved_by",
+            "cancelled_by",
+        ).prefetch_related("items__product", "items__package", "items__promotion", "items__markings",
+                           "payments__payment_method", "returns")
+
+    def _detail(self, sale_id):
+        return self._with_details(Sale.objects.all()).get(pk=sale_id)
 
     def get_serializer_class(self):
         return SaleListSerializer if self.action == "list" else SaleDetailSerializer
@@ -250,7 +264,10 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         fingerprint = ""
         if key:
             # Only store a fingerprint of data that affects the sale. Never include the approval PIN.
-            fingerprint = hashlib.sha256(json.dumps(s.data, sort_keys=True).encode()).hexdigest()
+            # expected_total — mijoz tomonidagi tekshiruv, chek maʼlumoti emas: qayta yuborishda quote yangilangan
+            # bo'lsa ham o'sha chek qaytarilsin.
+            data = {k: v for k, v in s.data.items() if k != "expected_total"}
+            fingerprint = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
             previous = Sale.objects.filter(shift=shift, cashier=request.user, idempotency_key=key).first()
             if previous:
                 if previous.request_fingerprint != fingerprint:
@@ -258,14 +275,14 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                         {"detail": "Bu amal identifikatori boshqa chek maʼlumotlari bilan ishlatilgan."},
                         status=status.HTTP_409_CONFLICT,
                     )
-                return Response(SaleDetailSerializer(previous).data, status=status.HTTP_200_OK)
+                return Response(SaleDetailSerializer(self._detail(previous.pk)).data, status=status.HTTP_200_OK)
         sale = services.create_sale(
             user=request.user, shift=shift, items=d["items"], payments=d.get("payments", []),
             customer_id=d.get("customer_id"), receipt_discount=d.get("receipt_discount", 0), approver=self._approver(d),
             debt_due_date=d.get("debt_due_date"), note=d.get("note", ""),
-            idempotency_key=key, request_fingerprint=fingerprint,
+            idempotency_key=key, request_fingerprint=fingerprint, expected_total=d.get("expected_total"),
         )
-        return Response(SaleDetailSerializer(Sale.objects.get(pk=sale.pk)).data, status=201)
+        return Response(SaleDetailSerializer(self._detail(sale.pk)).data, status=201)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -273,7 +290,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         if not reason:
             raise BusinessError("Bekor qilish sababini kiriting.")
         sale = services.cancel_sale(self.get_object(), user=request.user, reason=reason)
-        return Response(SaleDetailSerializer(sale).data)
+        return Response(SaleDetailSerializer(self._detail(sale.pk)).data)
 
     @action(detail=True, methods=["post"], url_path="return")
     def do_return(self, request, pk=None):
@@ -291,7 +308,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     @action(detail=False)
     def find(self, request):
         """Qaytarish uchun chekni raqami bo'yicha topish: ?number=S-000001"""
-        sale = Sale.objects.filter(number=request.query_params.get("number", "")).first()
+        sale = self._with_details(Sale.objects.filter(number=request.query_params.get("number", ""))).first()
         if not sale:
             raise BusinessError("Chek topilmadi.")
         return Response(SaleDetailSerializer(sale).data)

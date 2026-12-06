@@ -25,7 +25,8 @@ export default function Inventories() {
   const t = useTable<Inventory>('inventories/')
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { user } = useAuth()
+  const { user, can } = useAuth()
+  const showCost = can('stock.view_cost') // tannarx summalari ruxsatsiz javobda kelmaydi
   const [open, setOpen] = useState(false)
 
   return (
@@ -50,8 +51,12 @@ export default function Inventories() {
           { title: 'Kategoriya', dataIndex: 'category_name', render: (v) => v ?? "To'liq" },
           { title: 'Javobgar', dataIndex: 'responsible_user_name' },
           { title: 'Qatorlar', dataIndex: 'items_count' },
-          { title: 'Kamomad', dataIndex: 'shortage_amount', align: 'right', render: (v) => <Money value={v} colored /> },
-          { title: 'Ortiqcha', dataIndex: 'surplus_amount', align: 'right', render: (v) => <Money value={v} /> },
+          ...(showCost
+            ? [
+                { title: 'Kamomad', dataIndex: 'shortage_amount', align: 'right' as const, render: (v: string) => <Money value={v} colored /> },
+                { title: 'Ortiqcha', dataIndex: 'surplus_amount', align: 'right' as const, render: (v: string) => <Money value={v} /> },
+              ]
+            : []),
           { title: 'Yakunlangan', dataIndex: 'completed_at', render: fmtDateTime },
         ]}
       />

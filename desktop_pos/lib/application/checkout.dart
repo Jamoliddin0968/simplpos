@@ -193,6 +193,9 @@ class Checkout extends ChangeNotifier {
       'payments': payments,
       'debt_due_date': ?dueDate,
     };
+    // Kassir ko'rgan summa (server farq bo'lsa `total_changed` qaytaradi). Imzoga kirmaydi:
+    // noma'lum natijali sotuvni qayta yuborishda quote yangilangan bo'lsa ham o'sha sotuv yuboriladi.
+    final expectedTotal = terminalPayment['total'] ?? quote?['total'];
     final signature = sha256
         .convert(utf8.encode(jsonEncode({...body}..remove('approver_pin'))))
         .toString();
@@ -216,7 +219,11 @@ class Checkout extends ChangeNotifier {
         jsonEncode({'payments': payments, 'due': dueDate}),
       ]);
       if (!stored) throw const PosError('Sotuvni qurilmaga saqlab bo‘lmadi.');
-      final sale = await api.sell({...body, 'idempotency_key': _attemptKey});
+      final sale = await api.sell({
+        ...body,
+        'expected_total': ?expectedTotal,
+        'idempotency_key': _attemptKey,
+      });
       _attemptKey = _attemptSignature = null;
       await prefs.remove(_terminalKey);
       clear();
@@ -226,6 +233,7 @@ class Checkout extends ChangeNotifier {
       if ({400, 403, 404, 422}.contains(error.status)) {
         _attemptKey = _attemptSignature = null;
         await prefs.remove(_pendingKey);
+        if (error.message.startsWith('Chek summasi o')) refresh();
       }
       rethrow;
     } finally {

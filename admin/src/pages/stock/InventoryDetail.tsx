@@ -102,7 +102,7 @@ export default function InventoryDetail() {
       }
     >
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={showCost ? 12 : 24}>
           <Card variant="borderless" style={{ height: '100%' }}>
             <Descriptions column={2} size="small">
               <Descriptions.Item label="Holati">
@@ -117,12 +117,16 @@ export default function InventoryDetail() {
             </Descriptions>
           </Card>
         </Col>
-        <Col xs={12} lg={6}>
-          <StatCard title="Kamomad summasi" value={inv.shortage_amount} money color="#cf1322" />
-        </Col>
-        <Col xs={12} lg={6}>
-          <StatCard title="Ortiqcha summasi" value={inv.surplus_amount} money color="#389e0d" />
-        </Col>
+        {showCost && (
+          <>
+            <Col xs={12} lg={6}>
+              <StatCard title="Kamomad summasi" value={inv.shortage_amount} money color="#cf1322" />
+            </Col>
+            <Col xs={12} lg={6}>
+              <StatCard title="Ortiqcha summasi" value={inv.surplus_amount} money color="#389e0d" />
+            </Col>
+          </>
+        )}
       </Row>
       <Card variant="borderless">
         {inv.status === 'draft' ? (

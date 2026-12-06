@@ -81,6 +81,7 @@ export default function WriteOffs() {
   const t = useTable<WriteOff>('write-offs/')
   const qc = useQueryClient()
   const { can } = useAuth()
+  const showCost = can('stock.view_cost') // tannarx va summalar ruxsatsiz javobda kelmaydi
   const [editing, setEditing] = useState<WriteOff | null | undefined>(undefined)
 
   const act = (r: WriteOff, name: 'approve' | 'cancel', msg: string) =>
@@ -121,8 +122,12 @@ export default function WriteOffs() {
                 { title: 'Tovar', dataIndex: 'product_name' },
                 { title: 'Partiya', dataIndex: 'batch', render: (v, i) => `#${v}${i.batch_expiry ? ` · ${fmtDate(i.batch_expiry)}` : ''}` },
                 { title: 'Miqdor', dataIndex: 'quantity', align: 'right', render: (v) => <Qty value={v} /> },
-                { title: 'Tannarx', dataIndex: 'cost_price', align: 'right', render: (v) => <Money value={v} /> },
-                { title: 'Summa', dataIndex: 'total', align: 'right', render: (v) => <Money value={v} /> },
+                ...(showCost
+                  ? [
+                      { title: 'Tannarx', dataIndex: 'cost_price', align: 'right' as const, render: (v: string) => <Money value={v} /> },
+                      { title: 'Summa', dataIndex: 'total', align: 'right' as const, render: (v: string) => <Money value={v} /> },
+                    ]
+                  : []),
               ]}
             />
           ),
@@ -132,7 +137,9 @@ export default function WriteOffs() {
           { title: 'Sana', dataIndex: 'created_at', render: fmtDateTime },
           { title: 'Sabab', dataIndex: 'reason', render: (v) => WRITE_OFF_REASON[v] ?? v },
           { title: 'Holati', dataIndex: 'status', render: (v) => <StatusTag status={v} /> },
-          { title: 'Summa', dataIndex: 'total_amount', align: 'right', render: (v) => <Money value={v} strong /> },
+          ...(showCost
+            ? [{ title: 'Summa', dataIndex: 'total_amount', align: 'right' as const, render: (v: string) => <Money value={v} strong /> }]
+            : []),
           { title: 'Yaratgan', dataIndex: 'created_by_name' },
           { title: 'Tasdiqlagan', render: (_, r) => (r.approved_by_name ? `${r.approved_by_name}, ${fmtDateTime(r.approved_at)}` : '—') },
           { title: 'Izoh', dataIndex: 'note' },

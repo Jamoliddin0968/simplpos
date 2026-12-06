@@ -8,7 +8,6 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.cashbox.models import PaymentMethod, Shift
-from apps.cashbox.services import require_open_shift
 from apps.core.utils import audit
 
 from . import services
@@ -132,8 +131,6 @@ class CustomerViewSet(viewsets.ModelViewSet):
         s = PaymentInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        if d.get("shift"):
-            require_open_shift(d["shift"])
         payment = services.receive_payment(self.get_object(), payment_method=d["payment_method"], amount=d["amount"],
                                            user=request.user, shift=d.get("shift"), note=d.get("note", ""))
         return Response(CustomerPaymentSerializer(payment).data, status=201)
@@ -161,7 +158,9 @@ class CustomerViewSet(viewsets.ModelViewSet):
         from apps.sales.models import Sale
 
         customer = self.get_object()
-        qs = Sale.objects.filter(customer=customer, status="completed", debt_amount__gt=F("debt_paid_amount")).order_by("debt_due_date", "id")
+        qs = Sale.objects.filter(
+            customer=customer, status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount")
+        ).order_by("debt_due_date", "id")
         return Response(SaleListSerializer(qs.select_related("cashier", "customer", "shift__cash_register"), many=True).data)
 
 

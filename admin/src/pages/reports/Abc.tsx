@@ -89,7 +89,7 @@ export default function Abc() {
             extra={
               <Space>
                 <span>Sotuvsiz kunlar:</span>
-                <InputNumber min={1} value={deadDays} onChange={(v) => setDeadDays(num(v) || 30)} style={{ width: 90 }} />
+                <InputNumber min={1} max={3650} value={deadDays} onChange={(v) => setDeadDays(num(v) || 30)} style={{ width: 90 }} />
               </Space>
             }
           >

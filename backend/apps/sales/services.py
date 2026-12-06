@@ -9,8 +9,8 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.cashbox.models import PaymentMethod, Shift
-from apps.cashbox.services import require_open_shift
-from apps.catalog.models import PriceType, ProductPackage
+from apps.cashbox.services import require_cashier
+from apps.catalog.models import PriceType, ProductBarcode, ProductPackage, ProductPrice
 from apps.catalog.services import find_by_code, resolve_price
 from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
@@ -74,20 +74,42 @@ class Quote:
     needs_approval: bool
 
 
+# Quote har savat o'zgarishida chaqiriladi: qadoqlar bitta so'rovda, kerakli bog'lanishlar bilan yuklanadi
+# (kategoriya zanjiri — aksiyalar uchun, unit — kasr tekshiruvi, stock — javobdagi qoldiq).
+_PACKAGE_RELATED = ("product__category__parent__parent", "product__unit", "product__stock")
+
+
 def _parse_lines(items) -> list[Line]:
+    items = list(items)
+    package_ids = {int(raw["package_id"]) for raw in items if raw.get("package_id")}
+    packages = {
+        p.id: p
+        for p in ProductPackage.objects.select_related(*_PACKAGE_RELATED).filter(
+            pk__in=package_ids, is_active=True, product__is_active=True
+        )
+    } if package_ids else {}
+    codes = {str(raw["barcode"]).strip() for raw in items if not raw.get("package_id") and raw.get("barcode")}
+    by_barcode = {
+        bc.barcode: bc.package
+        for bc in ProductBarcode.objects.select_related(*(f"package__{r}" for r in _PACKAGE_RELATED)).filter(
+            barcode__in=codes, package__is_active=True
+        )
+    } if codes else {}
     lines = []
     for raw in items:
         if raw.get("package_id"):
-            pkg = ProductPackage.objects.select_related("product__category", "product__unit").filter(
-                pk=raw["package_id"], is_active=True, product__is_active=True
-            ).first()
+            pkg = packages.get(int(raw["package_id"]))
             if not pkg:
                 raise BusinessError("Tovar qadog'i topilmadi.")
             quantity = D(raw.get("quantity", 1))
         elif raw.get("barcode"):
-            scan = find_by_code(raw["barcode"])
-            pkg = scan.package
-            quantity = scan.quantity if scan.quantity is not None else D(raw.get("quantity", 1))
+            pkg = by_barcode.get(str(raw["barcode"]).strip())
+            if pkg is not None:
+                quantity = D(raw.get("quantity", 1))
+            else:  # tarozi shtrix-kodi va h.k. — umumiy qidiruv
+                scan = find_by_code(raw["barcode"])
+                pkg = scan.package
+                quantity = scan.quantity if scan.quantity is not None else D(raw.get("quantity", 1))
         else:
             raise BusinessError("Har bir qatorda package_id yoki barcode bo'lishi kerak.")
         quantity = r3(quantity)
@@ -123,6 +145,30 @@ def _check_discount(user, approver, manual, base) -> bool:
     return not may_discount or pct > user.max_discount_percent
 
 
+def _resolve_prices(lines: list[Line], price_type: PriceType) -> None:
+    """`catalog.services.resolve_price` qoidasi, lekin barcha qatorlar narxi bitta so'rovda.
+    Xotirada topilmasa — asl funksiya (aniq xato xabari bilan) chaqiriladi."""
+    default = PriceType.default()
+    type_ids = [price_type.id, default.id] if price_type and price_type.id != default.id else [default.id]
+    tiers: dict[tuple[int, int], list] = {}
+    for row in ProductPrice.objects.filter(
+        package_id__in={line.package.id for line in lines}, price_type_id__in=type_ids
+    ).order_by("min_quantity"):
+        tiers.setdefault((row.package_id, row.price_type_id), []).append(row)
+    for line in lines:
+        need = max(D(line.quantity), Decimal("0.001"))
+        price = None
+        for type_id in type_ids:
+            matching = [t for t in tiers.get((line.package.id, type_id), []) if t.min_quantity <= need]
+            if matching:
+                price = matching[-1].price
+                break
+        if price is None:
+            fallback = tiers.get((line.package.id, default.id))
+            price = fallback[0].price if fallback else resolve_price(line.package, price_type, line.quantity)
+        line.unit_price = price
+
+
 def calculate(*, user, items, customer_id=None, receipt_discount=ZERO, approver=None) -> Quote:
     customer = Customer.objects.select_related("price_type").filter(pk=customer_id, is_active=True).first() if customer_id else None
     if customer_id and not customer:
@@ -148,8 +194,7 @@ def calculate(*, user, items, customer_id=None, receipt_discount=ZERO, approver=
                 balances[line.product.id] -= line.base_quantity
                 if balances[line.product.id] < 0:
                     raise BusinessError(f"'{line.product.name}' qoldig‘i oflayn kassa uchun band.")
-    for line in lines:
-        line.unit_price = resolve_price(line.package, price_type, line.quantity)
+    _resolve_prices(lines, price_type)
     apply_line_promotions(lines, promos := active_promotions())
 
     needs_approval = False
@@ -200,19 +245,12 @@ def calculate(*, user, items, customer_id=None, receipt_discount=ZERO, approver=
     )
 
 
-def _require_cashier(shift: Shift, user):
-    require_open_shift(shift)
-    active = shift.active_cashier
-    if active is None or active.id != user.id:
-        raise BusinessError("Bu smenada hozir boshqa kassir ishlayapti.")
-
-
 @transaction.atomic
 def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receipt_discount=ZERO,
                 approver=None, debt_due_date=None, note="", idempotency_key=None, request_fingerprint="",
-                offline_lease=None, offline_occurred_at=None, offline_catalog=None) -> Sale:
+                offline_lease=None, offline_occurred_at=None, offline_catalog=None, expected_total=None) -> Sale:
     shift = Shift.objects.select_for_update().get(pk=shift.pk)
-    _require_cashier(shift, user)
+    require_cashier(shift, user)
     if offline_lease is None:
         from .models import OfflineLease
 
@@ -223,6 +261,13 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
         from .offline import offline_quote
 
         q = offline_quote(offline_lease, items, offline_catalog)
+    # Kassada ko'rsatilgan summa (oxirgi quote) bilan serverdagi summa farq qilsa — jimgina nasiyaga
+    # aylantirmaymiz: kassir yangi summani ko'rib, qayta tasdiqlashi kerak.
+    if expected_total is not None and r2(expected_total) != q.total:
+        raise BusinessError(
+            f"Chek summasi o'zgardi: kassada {r2(expected_total)}, hozir {q.total}. Summani tekshirib, qayta yuboring.",
+            code="total_changed",
+        )
 
     # To'lovlar
     methods = {m.id: m for m in (
@@ -329,7 +374,8 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
             cost += part * batch.cost_price
         item.cost_amount = r2(cost)
         item.save(update_fields=["cost_amount"])
-        for code in line.marking_codes:
+        # Markirovkasiz tovarga yuborilgan kodlar saqlanmaydi (boshqa tovarning kodini band qilmasin)
+        for code in line.marking_codes if product.requires_marking else ():
             try:
                 with transaction.atomic():
                     SaleItemMarking.objects.create(sale_item=item, marking_code=code)
@@ -356,8 +402,10 @@ def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
     shift = Shift.objects.select_for_update().get(pk=sale.shift_id)
     customer = lock_customer(sale.customer_id) if sale.debt_amount > 0 else None
     sale = Sale.objects.select_for_update().get(pk=sale.pk)
-    if sale.status != Sale.Status.COMPLETED:
+    if sale.status == Sale.Status.CANCELLED:
         raise BusinessError("Chek allaqachon bekor qilingan.")
+    if sale.status != Sale.Status.COMPLETED:
+        raise BusinessError("Chekdan qaytarish qilingan — uni bekor qilib bo'lmaydi.")
     if shift.status != Shift.Status.OPEN:
         raise BusinessError("Smena yopilgan — faqat qaytarish qilish mumkin.")
     if sale.returns.exists():
@@ -385,6 +433,10 @@ def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
     sale.cancelled_at = timezone.now()
     sale.cancel_reason = reason
     sale.save()
+    # Fiskal navbat: hali yuborilmagan sotuv cheki endi yuborilmaydi; yuborilgani uchun qaytarish cheki kerak
+    sale.fiscal_receipts.filter(
+        type=FiscalReceipt.Type.SALE, status__in=[FiscalReceipt.Status.PENDING, FiscalReceipt.Status.FAILED]
+    ).update(status=FiscalReceipt.Status.CANCELLED, updated_at=timezone.now())
     if sale.fiscal_receipts.filter(type=FiscalReceipt.Type.SALE, status=FiscalReceipt.Status.SENT).exists():
         FiscalReceipt.objects.create(type=FiscalReceipt.Type.REFUND, sale=sale, cash_register=shift.cash_register)
     audit(user, "cancel", sale, new={"reason": reason})
@@ -394,7 +446,8 @@ def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
 @transaction.atomic
 def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=None, reason: str) -> SaleReturn:
     shift = Shift.objects.select_for_update().get(pk=shift.pk)
-    require_open_shift(shift)
+    # Pul qaytarish shu smena kassasidan chiqadi — faqat uning hozirgi kassiri (sotuvdagi qoida bilan bir xil)
+    require_cashier(shift, user)
     customer = lock_customer(sale.customer_id) if sale.debt_amount > 0 else None
     sale = Sale.objects.select_for_update().get(pk=sale.pk)
     if sale.status == Sale.Status.CANCELLED:
@@ -453,7 +506,7 @@ def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=Non
         ri.save(update_fields=["cost_amount"])
         # Markirovka
         if item.product.requires_marking:
-            codes = [c.strip() for c in raw.get("marking_codes") or []]
+            codes = [c.strip() for c in raw.get("marking_codes") or [] if c and c.strip()]
             if len(codes) != int(qty):
                 raise BusinessError(f"'{item.product}' uchun {int(qty)} ta markirovka kodi kerak.")
             updated = item.markings.filter(marking_code__in=codes, sale_return_item__isnull=True).update(sale_return_item=ri)

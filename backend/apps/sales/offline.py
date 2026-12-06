@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.cashbox.models import PaymentMethod, Shift
+from apps.cashbox.services import require_cashier
 from apps.catalog.models import PriceType, Product, ProductPackage
 from apps.catalog.services import resolve_price
 from apps.core.exceptions import BusinessError
@@ -23,7 +24,7 @@ from apps.inventory.services import lock_products
 
 from .api import PaymentInSerializer, SaleDetailSerializer
 from .models import OfflineLease, OfflineStock, Sale
-from .services import Line, Quote, _require_cashier, create_sale
+from .services import Line, Quote, create_sale
 
 
 class LeaseInput(serializers.Serializer):
@@ -86,7 +87,7 @@ def start(user, params):
     shift = Shift.objects.select_for_update().filter(pk=params["shift_id"]).first()
     if shift is None:
         raise BusinessError("Smena topilmadi.")
-    _require_cashier(shift, user)
+    require_cashier(shift, user)
     existing = OfflineLease.objects.filter(active=True).first()
     if existing:
         _owned(existing, user, params["device"])
@@ -183,7 +184,7 @@ def upload(user, params, fingerprint):
         if previous.offline_lease_id != lease.pk or previous.request_fingerprint != fingerprint:
             raise BusinessError("Amal identifikatori boshqa sotuvda ishlatilgan.")
         return previous
-    _require_cashier(shift, user)
+    require_cashier(shift, user)
     if not lease.active or params["sequence"] != lease.accepted + 1:
         raise BusinessError("Oflayn sotuv navbati mos kelmadi.")
     occurred = params["occurred_at"]

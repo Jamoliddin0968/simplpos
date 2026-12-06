@@ -135,7 +135,13 @@ class PriceType(TimeStampedModel):
 
     @classmethod
     def default(cls) -> "PriceType":
-        return cls.objects.get(is_default=True)
+        # Standart tur yo'qolib qolsa ham kassa 500 bermasin: birinchi narx turiga tushamiz
+        pt = cls.objects.filter(is_default=True).first() or cls.objects.order_by("id").first()
+        if pt is None:
+            from apps.core.exceptions import BusinessError
+
+            raise BusinessError("Standart narx turi belgilanmagan. Sozlamalarda narx turini qo'shing.")
+        return pt
 
 
 class ProductPrice(TimeStampedModel):

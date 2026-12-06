@@ -383,6 +383,8 @@ export default function ProductEdit() {
               {fields.map((f) => {
                 const pk = packages?.[f.name]
                 const isBase = !!pk?.is_base
+                // Narxli mavjud qadoq nisbati o'zgarsa birlik narxi ham o'zgaradi — price.change kerak
+                const ratioLocked = priceLocked && !!pk?.id && (pk?.prices?.length ?? 0) > 0
                 return (
                   <Card
                     key={f.key}
@@ -391,7 +393,11 @@ export default function ProductEdit() {
                     style={{ marginBottom: 12, borderColor: isBase ? '#91caff' : undefined }}
                     title={
                       <Space>
-                        <Radio checked={isBase} onChange={() => setBase(f.name)}>
+                        <Radio
+                          checked={isBase}
+                          disabled={!isBase && ratioLocked && Number(pk?.ratio) !== 1}
+                          onChange={() => setBase(f.name)}
+                        >
                           Asosiy qadoq
                         </Radio>
                         {isBase && <Tag color="blue">nisbat = 1</Tag>}
@@ -422,7 +428,7 @@ export default function ProductEdit() {
                           label="Nisbat (asosiy birlikda)"
                           rules={[{ required: !isBase, message: 'Nisbat' }]}
                         >
-                          <QtyInput disabled={isBase} min="0.001" placeholder="10" />
+                          <QtyInput disabled={isBase || ratioLocked} min="0.001" placeholder="10" />
                         </Form.Item>
                       </Col>
                       <Col xs={24} md={9}>

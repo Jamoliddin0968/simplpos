@@ -7,7 +7,7 @@ Ma'lumotlar modeli va biznes qoidalari: [`../docs/talablar-va-modellar.md`](../d
 ```powershell
 cd backend
 uv venv --python 3.12 .venv
-uv pip install --python .venv -r requirements.txt
+uv pip install --python .venv -r requirements-dev.txt   # ishga tushirish + pytest
 copy .env.example .env      # kerak bo'lsa DATABASE_URL ni PostgreSQL ga o'zgartiring
 .venv\Scripts\python manage.py migrate
 .venv\Scripts\python manage.py seed            # ruxsatlar, rollar, birliklar, to'lov usullari, kassa, admin (.env dagi SEED_ADMIN_*)

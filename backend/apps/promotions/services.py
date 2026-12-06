@@ -32,15 +32,20 @@ def _applies(promo: Promotion, product, cats: set[int]) -> bool:
 
 def _line_discount(promo: Promotion, line) -> Decimal:
     gross = line.quantity * line.unit_price
+    disc = ZERO
     if promo.type == Promotion.Type.PERCENT:
-        return r2(gross * promo.value / HUNDRED)
-    if promo.type == Promotion.Type.FIXED_AMOUNT:
-        return r2(min(promo.value * line.quantity, gross))
-    if promo.type == Promotion.Type.BUY_X_GET_Y and promo.buy_quantity and promo.free_quantity:
+        disc = gross * promo.value / HUNDRED
+    elif promo.type == Promotion.Type.FIXED_AMOUNT:
+        disc = promo.value * line.quantity
+    elif promo.type == Promotion.Type.BUY_X_GET_Y and promo.buy_quantity and promo.free_quantity:
         group = promo.buy_quantity + promo.free_quantity
+        if group <= 0 or promo.free_quantity <= 0:
+            # Noto'g'ri sozlangan aksiya (manfiy N/M) sotuvni buzmasin
+            return ZERO
         free = (line.quantity // group) * promo.free_quantity
-        return r2(free * line.unit_price)
-    return ZERO
+        disc = free * line.unit_price
+    # Chegirma 0 dan kam va qator summasidan ko'p bo'lmaydi
+    return r2(min(max(disc, ZERO), max(gross, ZERO)))
 
 
 def apply_line_promotions(lines, promos) -> None:
@@ -79,6 +84,9 @@ def apply_line_promotions(lines, promos) -> None:
         if bundle_discount <= sum((l.promo_discount for l in involved), ZERO):
             continue
         gross_total = sum((l.quantity * l.unit_price for l in involved), ZERO)
+        if gross_total <= 0:
+            continue
+        bundle_discount = min(bundle_discount, r2(gross_total))
         rest = bundle_discount
         for idx, line in enumerate(involved):
             share = rest if idx == len(involved) - 1 else r2(bundle_discount * line.quantity * line.unit_price / gross_total)
@@ -92,7 +100,8 @@ def best_receipt_promotion(amount, promos):
         if p.type != Promotion.Type.RECEIPT_THRESHOLD or p.min_receipt_amount is None:
             continue
         if amount >= p.min_receipt_amount:
-            disc = r2(D(amount) * p.value / HUNDRED)
+            # Foiz 0..100 oralig'ida: chegirma chek summasidan oshmaydi va manfiy bo'lmaydi
+            disc = r2(min(max(D(amount) * p.value / HUNDRED, ZERO), max(D(amount), ZERO)))
             if disc > best_disc:
                 best, best_disc = p, disc
     return best, best_disc

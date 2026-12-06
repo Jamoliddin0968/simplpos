@@ -1,15 +1,23 @@
+import hashlib
 import logging
+import time
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+from django.contrib.auth.models import update_last_login
+from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Count
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import mixins, serializers, status, viewsets
+from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, Throttled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
@@ -17,7 +25,7 @@ from apps.core.utils import audit
 from apps.shops.schema import activate, current_shop_code, is_enabled
 from apps.shops.services import find_account, username_taken
 
-from .authentication import ShopTokenRefreshSerializer
+from .authentication import PASSWORD_CLAIM, ShopTokenRefreshSerializer, password_version
 
 from .models import Permission, Role
 
@@ -49,7 +57,7 @@ class PermissionSerializer(serializers.ModelSerializer):
 
 class RoleSerializer(serializers.ModelSerializer):
     permissions = serializers.SlugRelatedField(slug_field="code", many=True, queryset=Permission.objects.all(), required=False)
-    users_count = serializers.IntegerField(source="users.count", read_only=True)
+    users_count = serializers.IntegerField(read_only=True, default=0)  # RoleViewSet annotate qiladi
 
     class Meta:
         model = Role
@@ -148,27 +156,82 @@ class MeSerializer(serializers.ModelSerializer):
         return {"code": shop.code, "name": shop.name} if shop else None
 
 
+LOGIN_MAX_FAILS = 10
+LOGIN_LOCK_SECONDS = 15 * 60
+
+
+def _normalize_username(username) -> str:
+    # Kesh kaliti xavfsiz va qisqa bo'lsin (memcached/redis uchun ham): login xeshlanadi
+    return hashlib.sha256(str(username or "").strip().lower().encode()).hexdigest()[:40]
+
+
+def _login_fail_key(username) -> str:
+    # Kirishda do'kon hali noma'lum: kalit faqat login bo'yicha (login butun platformada unikal)
+    return f"login-fail:{_normalize_username(username)}"
+
+
+def _login_lock_key(username) -> str:
+    return f"login-lock:{_normalize_username(username)}"
+
+
 class LoginSerializer(TokenObtainPairSerializer):
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
         token["shop"] = current_shop_code()  # token faqat shu do'konda amal qiladi
+        token[PASSWORD_CLAIM] = password_version(user)  # parol o'zgarsa token bekor
         return token
+
+    def _fail(self, username):
+        """Noto'g'ri urinishni sanaydi; LOGIN_MAX_FAILS ga yetganda login LOGIN_LOCK_SECONDS ga bloklanadi."""
+        key = _login_fail_key(username)
+        # add + incr — parallel so'rovlarda ham hisoblagich yo'qolmaydi (oyna: birinchi xatodan 15 daqiqa)
+        if cache.add(key, 1, LOGIN_LOCK_SECONDS):
+            fails = 1
+        else:
+            try:
+                fails = cache.incr(key)
+            except ValueError:  # shu orada muddati tugagan
+                cache.set(key, 1, LOGIN_LOCK_SECONDS)
+                fails = 1
+        if fails >= LOGIN_MAX_FAILS:
+            cache.set(_login_lock_key(username), time.time() + LOGIN_LOCK_SECONDS, LOGIN_LOCK_SECONDS)
+            cache.delete(key)
+        logger.warning("Noto'g'ri login: username=%.64s urinish=%s", username, fails)
+        return AuthenticationFailed(self.error_messages["no_active_account"], "no_active_account")
 
     def validate(self, attrs):
         request = self.context["request"]
+        username = attrs.get(self.username_field, "")
+        # Login bo'yicha cheklov (IP bo'yicha throttle'dan tashqari): taqsimlangan parol tanlashdan himoya
+        locked_until = cache.get(_login_lock_key(username))
+        if locked_until:
+            raise Throttled(wait=max(1, int(locked_until - time.time())))
+        account = None
         if is_enabled():
             # Do'kon login bo'yicha aniqlanadi (do'kon kodi so'ralmaydi)
-            account = find_account(attrs.get(self.username_field, ""))
+            account = find_account(username)
             if account is None:
-                raise AuthenticationFailed(self.error_messages["no_active_account"], "no_active_account")
-            if not account.shop.is_active:
-                raise PermissionDenied("Do'kon bloklangan. Administratorga murojaat qiling.")
+                # Javob vaqti mavjud login bilan bir xil bo'lsin (login borligini aniqlab bo'lmasin)
+                make_password(attrs.get("password") or "")
+                raise self._fail(username)
             activate(account.shop.schema_name)  # so'rov oxirida middleware public'ga qaytaradi
             request.shop = account.shop
-        data = super().validate(attrs)
+        try:
+            # Faqat autentifikatsiya (token hali yaratilmaydi)
+            data = TokenObtainSerializer.validate(self, attrs)
+        except AuthenticationFailed:
+            raise self._fail(username) from None
+        cache.delete(_login_fail_key(username))
+        if account is not None and not account.shop.is_active:
+            # "Bloklangan" faqat parol to'g'ri bo'lsa aytiladi — aks holda login borligi oshkor bo'ladi
+            raise PermissionDenied("Do'kon bloklangan. Administratorga murojaat qiling.")
+        refresh = self.get_token(self.user)
+        data["refresh"], data["access"] = str(refresh), str(refresh.access_token)
+        if jwt_settings.UPDATE_LAST_LOGIN:
+            update_last_login(None, self.user)
         data["user"] = MeSerializer(self.user, context=self.context).data
-        audit(self.user, "login", self.user)
+        audit(self.user, "login", self.user, request=request)
         return data
 
 
@@ -190,25 +253,39 @@ class MeView(APIView):
         return Response(MeSerializer(request.user, context={"request": request}).data)
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=6, max_length=128)
+
+    def validate_old_password(self, value):
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Joriy parol noto'g'ri.")
+        return value
+
+    def validate_new_password(self, value):
+        try:
+            validate_password(value, self.context["request"].user)  # AUTH_PASSWORD_VALIDATORS
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(list(e.messages)) from None
+        return value
+
+
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        request=inline_serializer("ChangePasswordRequest", fields={
-            "old_password": serializers.CharField(write_only=True, trim_whitespace=False),
-            "new_password": serializers.CharField(write_only=True, trim_whitespace=False, min_length=6),
-        }),
-        responses=inline_serializer("ChangePasswordResult", fields={"ok": serializers.BooleanField()}),
+        request=ChangePasswordSerializer,
+        responses=inline_serializer("ChangePasswordResult", fields={"ok": serializers.BooleanField(), "refresh": serializers.CharField(), "access": serializers.CharField()}),
     )
     def post(self, request):
-        old, new = request.data.get("old_password", ""), request.data.get("new_password", "")
-        if not request.user.check_password(old):
-            return Response({"old_password": ["Joriy parol noto'g'ri."]}, status=status.HTTP_400_BAD_REQUEST)
-        if len(new) < 6:
-            return Response({"new_password": ["Kamida 6 ta belgi."]}, status=status.HTTP_400_BAD_REQUEST)
-        request.user.set_password(new)
+        s = ChangePasswordSerializer(data=request.data, context={"request": request})
+        s.is_valid(raise_exception=True)
+        request.user.set_password(s.validated_data["new_password"])
         request.user.save(update_fields=["password"])
-        return Response({"ok": True})
+        audit(request.user, "change_password", request.user, request=request)
+        # Eski tokenlar endi bekor — joriy sessiya uzilmasligi uchun yangilari qaytariladi
+        refresh = LoginSerializer.get_token(request.user)
+        return Response({"ok": True, "refresh": str(refresh), "access": str(refresh.access_token)})
 
 
 PIN_MAX_FAILS = 5
@@ -254,7 +331,7 @@ class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class RoleViewSet(viewsets.ModelViewSet):
-    queryset = Role.objects.prefetch_related("permissions")
+    queryset = Role.objects.prefetch_related("permissions").annotate(users_count=Count("users", distinct=True)).order_by("id")
     serializer_class = RoleSerializer
     pagination_class = None
     required_perms = {"list": "user.manage", "retrieve": "user.manage", "write": "role.manage"}

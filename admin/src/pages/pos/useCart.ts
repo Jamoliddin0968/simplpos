@@ -9,6 +9,8 @@ let seq = 0
 const newKey = () => `l${Date.now()}_${seq++}`
 
 export const APPROVAL_TEXT = 'Chegirma limitdan oshdi'
+/** Server `total_changed` xatosi matni boshlanishi (narx quote va sotuv orasida o'zgargan). */
+export const TOTAL_CHANGED_TEXT = "Chek summasi o'zgardi"
 
 interface Saved {
   lines: CartLine[]
@@ -40,6 +42,9 @@ export function useCart(storageKey?: string, shiftId?: number) {
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteError, setQuoteError] = useState<string | null>(null)
   const [quoting, setQuoting] = useState(false)
+  const [revision, setRevision] = useState(0)
+  /** Savat o'zgarmagan bo'lsa ham qayta hisoblash (masalan, narx o'zgargani aniqlanganda). */
+  const requote = useCallback(() => setRevision((r) => r + 1), [])
 
   const payloadItems = useCallback(
     (ls: CartLine[] = lines) =>
@@ -95,7 +100,7 @@ export function useCart(storageKey?: string, shiftId?: number) {
       clearTimeout(t)
       cancelled = true
     }
-  }, [lines, customer, receiptDiscount, approver, payloadItems, shiftId])
+  }, [lines, customer, receiptDiscount, approver, payloadItems, shiftId, revision])
 
   const addScan = useCallback((s: ScanResult, weighted: boolean) => {
     const qty = num(s.quantity) || 1
@@ -161,6 +166,7 @@ export function useCart(storageKey?: string, shiftId?: number) {
     remove,
     clear,
     payloadItems,
+    requote,
   }
 }
 

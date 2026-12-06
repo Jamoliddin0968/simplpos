@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 from django.db.models import Q
 
@@ -60,6 +62,9 @@ class Sale(TimeStampedModel):
 
     @property
     def debt_remaining(self):
+        # Bekor qilingan chekning qarzi mijoz balansidan chiqarilgan — qoldiq qarz yo'q
+        if self.status == self.Status.CANCELLED:
+            return Decimal("0")
         return self.debt_amount - self.debt_paid_amount
 
 
@@ -155,6 +160,12 @@ class SaleReturnItem(models.Model):
 
 
 class FiscalReceipt(TimeStampedModel):
+    """Fiskal cheklar navbati (outbox) — kelajakdagi OFD/fiskal modul integratsiyasi uchun.
+
+    Hozircha hech narsa yuborilmaydi: yozuvlar PENDING holatida turadi. Yuborilmagan (PENDING) sotuv
+    cheki bekor qilinsa CANCELLED bo'ladi; allaqachon yuborilgan (SENT) chek uchun REFUND yozuvi yaratiladi.
+    """
+
     class Type(models.TextChoices):
         SALE = "sale", "Sotuv"
         REFUND = "refund", "Qaytarish"
@@ -163,6 +174,7 @@ class FiscalReceipt(TimeStampedModel):
         PENDING = "pending", "Kutilmoqda"
         SENT = "sent", "Yuborildi"
         FAILED = "failed", "Xato"
+        CANCELLED = "cancelled", "Bekor qilingan"
 
     type = models.CharField(max_length=10, choices=Type.choices)
     sale = models.ForeignKey(Sale, on_delete=models.PROTECT, null=True, blank=True, related_name="fiscal_receipts")

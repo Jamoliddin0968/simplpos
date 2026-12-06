@@ -58,7 +58,16 @@ class PurchaseItem(models.Model):
     new_retail_price = money(null=True, blank=True)  # asosiy qadoq uchun
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=Q(quantity__gt=0), name="purchase_item_qty_positive")]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="purchase_item_qty_positive"),
+            # Manfiy tannarx kirim summasini manfiy qiladi: ta'minotchi qarzi kamayadi, partiya manfiy tannarx oladi
+            models.CheckConstraint(condition=Q(cost_price__gte=0), name="purchase_item_cost_non_negative"),
+            # Yangi chakana narx 0 yoki manfiy bo'lsa jonli narx buziladi
+            models.CheckConstraint(
+                condition=Q(new_retail_price__isnull=True) | Q(new_retail_price__gt=0),
+                name="purchase_item_retail_price_positive",
+            ),
+        ]
 
 
 class SupplierPayment(TimeStampedModel):
@@ -123,7 +132,6 @@ class SupplierTransaction(CreatedModel):
         PURCHASE = "purchase", "Kirim"
         PAYMENT = "payment", "To'lov"
         RETURN = "return", "Qaytarish"
-        PURCHASE_CANCEL = "purchase_cancel", "Kirim bekor qilindi"
         PAYMENT_CANCEL = "payment_cancel", "To'lov bekor qilindi"
         ADJUSTMENT = "adjustment", "Tuzatish"
         OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"

@@ -32,6 +32,8 @@ services:
       MULTI_SHOP: "True"
       # gunicorn worker'lari login throttle va PIN urinishlarini umumiy hisoblashi uchun
       CACHE_URL: filecache:///tmp/pos-cache
+      # Caddy X-Forwarded-For ni mijoz IP si bilan yozadi (audit jurnali uchun)
+      USE_X_FORWARDED_FOR: "True"
     volumes:
       - static:/app/staticfiles
 

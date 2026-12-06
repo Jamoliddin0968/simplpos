@@ -145,7 +145,6 @@ export const SUPPLIER_TX_TYPE: Record<string, string> = {
   purchase: 'Kirim',
   payment: "To'lov",
   return: 'Qaytarish',
-  purchase_cancel: 'Kirim bekor qilindi',
   payment_cancel: "To'lov bekor qilindi",
   adjustment: 'Tuzatish',
   opening_balance: "Boshlang'ich qoldiq",

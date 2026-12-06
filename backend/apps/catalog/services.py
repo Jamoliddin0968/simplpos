@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models.functions import Length
 
 from apps.core.exceptions import BusinessError
 from apps.core.utils import D, r2, r3
@@ -20,11 +21,18 @@ class ScanResult:
 
 def find_by_code(code: str) -> ScanResult:
     code = (code or "").strip()
-    bc = ProductBarcode.objects.select_related("package__product").filter(barcode=code, package__is_active=True).first()
+    bc = (
+        ProductBarcode.objects.select_related("package__product")
+        .filter(barcode=code, package__is_active=True, package__product__is_active=True)
+        .first()
+    )
     if bc:
         return ScanResult(package=bc.package)
-    for fmt in ScaleBarcodeFormat.objects.filter(is_active=True):
-        if not code.startswith(fmt.prefix):
+    missed_plu = None
+    # Uzunroq prefiks aniqroq: "220" formati "22" dan oldin tekshiriladi
+    formats = ScaleBarcodeFormat.objects.filter(is_active=True).annotate(prefix_len=Length("prefix")).order_by("-prefix_len", "id")
+    for fmt in formats:
+        if not code.startswith(fmt.prefix) or not fmt.divisor or fmt.divisor < 1:
             continue
         start = len(fmt.prefix)
         plu = code[start : start + fmt.plu_length].lstrip("0") or "0"
@@ -37,11 +45,15 @@ def find_by_code(code: str) -> ScanResult:
             .first()
         )
         if not pkg:
-            raise BusinessError(f"PLU {plu} bo'yicha tovar topilmadi.")
+            # boshqa format (qisqaroq prefiks) mos kelishi mumkin
+            missed_plu = missed_plu or plu
+            continue
         value = Decimal(raw) / Decimal(fmt.divisor)
         if fmt.value_type == ScaleBarcodeFormat.ValueType.WEIGHT:
             return ScanResult(package=pkg, quantity=r3(value))
         return ScanResult(package=pkg, amount=r2(value))
+    if missed_plu is not None:
+        raise BusinessError(f"PLU {missed_plu} bo'yicha tovar topilmadi.")
     raise BusinessError("Shtrix-kod bo'yicha tovar topilmadi.")
 
 

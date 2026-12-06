@@ -6,7 +6,6 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.cashbox.models import PaymentMethod, Shift
-from apps.cashbox.services import require_open_shift
 from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
 from apps.core.utils import audit, r2, r3
@@ -42,6 +41,10 @@ class PurchaseItemSerializer(serializers.ModelSerializer):
             "cost_price", "total", "batch_number", "expiry_date", "new_retail_price",
         ]
         read_only_fields = ["base_quantity", "total"]
+        extra_kwargs = {
+            "cost_price": {"min_value": Decimal("0")},
+            "new_retail_price": {"min_value": Decimal("0.01")},
+        }
 
     def validate(self, attrs):
         if attrs["package"].product_id != attrs["product"].id:
@@ -98,12 +101,13 @@ class PurchaseSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated):
-        if instance.status != Purchase.Status.DRAFT:
-            raise BusinessError("Faqat qoralama kirim tahrirlanadi.")
+        # Bloklangan yangi nusxa: parallel `receive` holatni o'zgartirgan bo'lsa — rad etiladi,
+        # va faqat tahrirlangan maydonlar yoziladi (holat, qabul qilgan ustidan yozilmaydi)
+        instance = services.lock_draft_purchase(instance)
         items = validated.pop("items", None)
         for k, v in validated.items():
             setattr(instance, k, v)
-        instance.save()
+        instance.save(update_fields=[*validated, "updated_at"])
         if items is not None:
             self._save_items(instance, items)
         return instance
@@ -179,16 +183,18 @@ class SupplierReturnSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated):
-        if instance.status != SupplierReturn.Status.DRAFT:
-            raise BusinessError("Faqat qoralama tahrirlanadi.")
+        # Bloklangan yangi nusxa: yakunlangan qaytarish qoralamaga qaytib, ikkinchi marta yakunlanmasin
+        instance = services.lock_draft_return(instance)
         items = validated.pop("items", None)
+        fields = [*validated, "updated_at"]
         for k, v in validated.items():
             setattr(instance, k, v)
         if items is not None:
             instance.items.all().delete()
             SupplierReturnItem.objects.bulk_create(self._rows(instance, items))
             instance.total_amount = r2(sum(i.total for i in instance.items.all()))
-        instance.save()
+            fields.append("total_amount")
+        instance.save(update_fields=fields)
         return instance
 
 
@@ -219,8 +225,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
         s = PaymentInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        if d.get("shift"):
-            require_open_shift(d["shift"])
+        # Smena ochiqligi va foydalanuvchi uning faol kassiri ekanligi servisda (bloklangan holda) tekshiriladi
         p = services.pay_supplier(self.get_object(), payment_method=d["payment_method"], amount=d["amount"],
                                   user=request.user, purchase=d.get("purchase"), shift=d.get("shift"), note=d.get("note", ""))
         return Response(SupplierPaymentSerializer(p).data, status=201)
@@ -235,11 +240,10 @@ class SupplierViewSet(viewsets.ModelViewSet):
 
         s = AdjustInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        with transaction.atomic():
-            supplier = services.lock_supplier(pk)
-            ttype = SupplierTransaction.Type.OPENING_BALANCE if s.validated_data["opening"] else SupplierTransaction.Type.ADJUSTMENT
-            tx = services.post_transaction(supplier, ttype, s.validated_data["amount"], user=request.user, note=s.validated_data["note"])
-        audit(request.user, "adjust_balance", supplier, new={"amount": str(tx.amount)})
+        supplier = self.get_object()
+        tx = services.adjust_balance(supplier, s.validated_data["amount"], user=request.user,
+                                     note=s.validated_data["note"], opening=s.validated_data["opening"])
+        audit(request.user, "adjust_balance", supplier, new={"amount": str(tx.amount), "note": tx.note})
         return Response(SupplierTransactionSerializer(tx).data, status=201)
 
 
@@ -263,7 +267,9 @@ class PurchaseViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        return Response(self.get_serializer(services.cancel_purchase(self.get_object(), request.user)).data)
+        p = services.cancel_purchase(self.get_object(), request.user)
+        audit(request.user, "cancel", p)
+        return Response(self.get_serializer(p).data)
 
 
 class SupplierPaymentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -271,7 +277,8 @@ class SupplierPaymentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
     serializer_class = SupplierPaymentSerializer
     filterset_fields = {"supplier": ["exact"], "purchase": ["exact"], "status": ["exact"], "created_at": ["date__gte", "date__lte"]}
     search_fields = ["number", "supplier__name"]
-    required_perms = {"*": "supplier.payment"}
+    # To'lov qilish huquqi bekor qilishga yetmaydi (mijoz tomonida ham customer.manage)
+    required_perms = {"*": "supplier.payment", "cancel": "supplier.manage"}
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -292,13 +299,12 @@ class SupplierReturnViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mi
 
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
-        return Response(self.get_serializer(services.complete_supplier_return(self.get_object(), request.user)).data)
+        sr = services.complete_supplier_return(self.get_object(), request.user)
+        audit(request.user, "complete", sr, new={"total": str(sr.total_amount)})
+        return Response(self.get_serializer(sr).data)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        sr = self.get_object()
-        if sr.status != SupplierReturn.Status.DRAFT:
-            raise BusinessError("Faqat qoralama bekor qilinadi.")
-        sr.status = SupplierReturn.Status.CANCELLED
-        sr.save(update_fields=["status", "updated_at"])
+        sr = services.cancel_supplier_return(self.get_object(), request.user)
+        audit(request.user, "cancel", sr)
         return Response(self.get_serializer(sr).data)

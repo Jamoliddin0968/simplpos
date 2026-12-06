@@ -172,7 +172,16 @@ function ItemsTable({ form, readOnly }: { form: FormInstance; readOnly: boolean 
               {
                 title: 'Yangi chakana narx',
                 render: (_, f) => (
-                  <Form.Item name={[f.name, 'new_retail_price']}>
+                  <Form.Item
+                    name={[f.name, 'new_retail_price']}
+                    rules={[
+                      {
+                        validator: async (_, v) => {
+                          if (v !== undefined && v !== null && v !== '' && Number(v) <= 0) throw new Error("Narx musbat bo'lishi kerak")
+                        },
+                      },
+                    ]}
+                  >
                     <MoneyInput style={{ width: 160 }} placeholder="ixtiyoriy" disabled={readOnly} />
                   </Form.Item>
                 ),

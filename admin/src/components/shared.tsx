@@ -86,7 +86,7 @@ export function PaymentModal({
         </Col>
       </Row>
       {extraFields}
-      <Form.Item name="shift" label="Smena" extra="Naqd pul kassadan berilsa/olinsa, ochiq smenani tanlang">
+      <Form.Item name="shift" label="Smena" extra="Naqd pul kassadan berilsa/olinsa, o'zingiz ochgan smenani tanlang (boshqa kassir smenasi qabul qilinmaydi)">
         <OpenShiftSelect />
       </Form.Item>
       <Form.Item name="note" label="Izoh">

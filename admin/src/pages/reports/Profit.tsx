@@ -34,6 +34,8 @@ interface ProfitReport {
   rows: ProfitRow[]
 }
 
+export const MAX_REPORT_DAYS = 366
+
 export function useRange(days = 30) {
   return useState<[Dayjs, Dayjs]>([dayjs().subtract(days - 1, 'day'), dayjs()])
 }
@@ -45,6 +47,8 @@ export function RangePicker({ value, onChange }: { value: [Dayjs, Dayjs]; onChan
       allowClear={false}
       value={value}
       onChange={(r) => r?.[0] && r?.[1] && onChange([r[0], r[1]])}
+      // Backend bitta hisobot davrini MAX_REPORT_DAYS kun bilan cheklaydi
+      disabledDate={(current, info) => !!info?.from && Math.abs(current.diff(info.from, 'day')) >= MAX_REPORT_DAYS}
       presets={[
         { label: 'Bugun', value: [dayjs(), dayjs()] },
         { label: '7 kun', value: [dayjs().subtract(6, 'day'), dayjs()] },

@@ -22,6 +22,8 @@ class Promotion(TimeStampedModel):
     min_receipt_amount = money(null=True, blank=True)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField(null=True, blank=True)
+    # Bir qatorga bir nechta aksiya to'g'ri kelsa — chegirmasi kattasi qo'llanadi; ustuvorlik faqat
+    # chegirmalar teng bo'lganda tanlaydi (aksiyalar qo'shilib ketmaydi)
     priority = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True)
 

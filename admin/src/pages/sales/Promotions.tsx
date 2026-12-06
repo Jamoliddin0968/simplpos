@@ -145,7 +145,11 @@ function PromoForm({ initialType }: { initialType?: Promotion['type'] }) {
           </Form.Item>
         </Col>
         <Col span={4}>
-          <Form.Item name="priority" label="Ustuvorlik">
+          <Form.Item
+            name="priority"
+            label="Ustuvorlik"
+            tooltip="Bir tovarga bir nechta aksiya to'g'ri kelsa, chegirmasi kattasi qo'llanadi. Ustuvorlik faqat chegirmalar teng bo'lganda hal qiladi."
+          >
             <InputNumber style={{ width: '100%' }} />
           </Form.Item>
         </Col>

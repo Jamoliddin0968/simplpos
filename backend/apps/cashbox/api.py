@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import OuterRef, Prefetch, Subquery
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -10,7 +11,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.utils import audit
 from apps.users.permissions import AUTHENTICATED
 
-from .models import CashOperation, CashRegister, Expense, ExpenseCategory, PaymentMethod, Shift
+from .models import CashOperation, CashRegister, Expense, ExpenseCategory, PaymentMethod, Shift, ShiftCashier
 from .services import cash_operation, change_cashier, close_shift, current_shift, lock_open_shift, open_shift, shift_report
 
 User = get_user_model()
@@ -25,6 +26,9 @@ class CashRegisterSerializer(serializers.ModelSerializer):
         read_only_fields = ["last_z_number"]
 
     def get_open_shift(self, obj):
+        # Ro'yxatda har qator uchun alohida so'rov bo'lmasin: viewset `open_shift_pk` ni annotatsiya qiladi
+        if hasattr(obj, "open_shift_pk"):
+            return obj.open_shift_pk
         s = current_shift(obj)
         return s.id if s else None
 
@@ -50,7 +54,11 @@ class ShiftSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_active_cashier(self, obj):
-        c = obj.active_cashier
+        # Viewset `active_cashiers` ni oldindan yuklaydi (har qator uchun so'rov bo'lmasin)
+        if hasattr(obj, "active_cashiers"):
+            c = obj.active_cashiers[0].cashier if obj.active_cashiers else None
+        else:
+            c = obj.active_cashier
         return {"id": c.id, "name": str(c)} if c else None
 
 
@@ -61,11 +69,13 @@ class OpenShiftSerializer(serializers.Serializer):
 
 class ChangeCashierSerializer(serializers.Serializer):
     cashier = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(is_active=True))
-    handover_cash = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, allow_null=True)
+    handover_cash = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False, allow_null=True)
 
 
 class CloseShiftSerializer(serializers.Serializer):
-    actual = serializers.DictField(child=serializers.DecimalField(max_digits=14, decimal_places=2), help_text="{payment_method_id: summa}")
+    actual = serializers.DictField(
+        child=serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0), help_text="{payment_method_id: summa}"
+    )
     note = serializers.CharField(required=False, allow_blank=True)
 
 
@@ -105,7 +115,11 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
 
 class CashRegisterViewSet(viewsets.ModelViewSet):
-    queryset = CashRegister.objects.all()
+    queryset = CashRegister.objects.annotate(
+        open_shift_pk=Subquery(
+            Shift.objects.filter(cash_register=OuterRef("pk"), status=Shift.Status.OPEN).values("pk")[:1]
+        )
+    )
     serializer_class = CashRegisterSerializer
     pagination_class = None
     required_perms = {"read": "shift.open", "write": "cashbox.manage"}
@@ -131,7 +145,13 @@ class PaymentMethodViewSet(viewsets.ModelViewSet):
 
 
 class ShiftViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Shift.objects.select_related("cash_register", "opened_by", "closed_by")
+    queryset = Shift.objects.select_related("cash_register", "opened_by", "closed_by").prefetch_related(
+        Prefetch(
+            "cashiers",
+            queryset=ShiftCashier.objects.filter(ended_at__isnull=True).select_related("cashier"),
+            to_attr="active_cashiers",
+        )
+    )
     serializer_class = ShiftSerializer
     filterset_fields = {"cash_register": ["exact"], "status": ["exact"], "opened_at": ["date__gte", "date__lte"]}
     required_perms = {"read": "report.cashier", "open": "shift.open", "close": "shift.close", "current": "shift.open",
@@ -156,7 +176,13 @@ class ShiftViewSet(viewsets.ReadOnlyModelViewSet):
     def change_cashier(self, request, pk=None):
         s = ChangeCashierSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        change_cashier(self.get_object(), s.validated_data["cashier"], s.validated_data.get("handover_cash"))
+        cashier = s.validated_data["cashier"]
+        if not cashier.has_code("shift.open"):
+            raise BusinessError("Tanlangan foydalanuvchida kassada ishlash huquqi yo'q.")
+        shift = self.get_object()
+        change_cashier(shift, cashier, s.validated_data.get("handover_cash"))
+        audit(request.user, "change_cashier", shift,
+              new={"cashier": cashier.pk, "handover_cash": str(s.validated_data.get("handover_cash") or "")})
         return Response(ShiftSerializer(self.get_object()).data)
 
     @action(detail=True)

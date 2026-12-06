@@ -22,6 +22,15 @@ def require_open_shift(shift: Shift):
         raise BusinessError("Smena yopilgan.")
 
 
+def require_cashier(shift: Shift, user):
+    """Smenada pul harakati faqat shu smenaning hozirgi kassiri nomidan bo'ladi
+    (aks holda boshqa kassaning kutilgan naqdi o'zgarib qoladi)."""
+    require_open_shift(shift)
+    active = shift.active_cashier
+    if active is None or active.id != user.id:
+        raise BusinessError("Bu smenada hozir boshqa kassir ishlayapti.")
+
+
 def lock_open_shift(shift_id: int) -> Shift:
     shift = Shift.objects.select_for_update().get(pk=shift_id)
     require_open_shift(shift)
@@ -68,7 +77,9 @@ def change_cashier(shift: Shift, new_cashier, handover_cash=None) -> ShiftCashie
 
 
 def _cash_method_id():
-    m = PaymentMethod.objects.filter(type=PaymentMethod.Type.CASH).order_by("id").first()
+    # Faol naqd usuli; faoli bo'lmasa — har qanday naqd usul (ochilish naqdi yo'qolmasin)
+    cash = PaymentMethod.objects.filter(type=PaymentMethod.Type.CASH).order_by("-is_active", "id")
+    m = cash.first()
     return m.id if m else None
 
 

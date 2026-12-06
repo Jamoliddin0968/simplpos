@@ -30,18 +30,38 @@ class PromotionSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        t = attrs.get("type", getattr(self.instance, "type", None))
+        def current(name, default=None):
+            # PATCH da kelmagan maydon uchun bazadagi qiymat olinadi
+            return attrs.get(name, getattr(self.instance, name, default))
+
+        t = current("type")
         items = attrs.get("items")
-        buy_quantity = attrs.get("buy_quantity", getattr(self.instance, "buy_quantity", None))
-        free_quantity = attrs.get("free_quantity", getattr(self.instance, "free_quantity", None))
-        min_receipt_amount = attrs.get("min_receipt_amount", getattr(self.instance, "min_receipt_amount", None))
+        value = current("value")
+        buy_quantity = current("buy_quantity")
+        free_quantity = current("free_quantity")
+        min_receipt_amount = current("min_receipt_amount")
+        starts_at, ends_at = current("starts_at"), current("ends_at")
+        # Manfiy N/M guruhni 0 qiladi (N + M = 0) — har bir sotuvda nolga bo'lish xatosi
+        if buy_quantity is not None and buy_quantity <= 0:
+            raise serializers.ValidationError({"buy_quantity": "N musbat bo'lishi kerak."})
+        if free_quantity is not None and free_quantity <= 0:
+            raise serializers.ValidationError({"free_quantity": "M musbat bo'lishi kerak."})
+        if value is not None and value < 0:
+            raise serializers.ValidationError({"value": "Qiymat manfiy bo'lmaydi."})
+        if starts_at and ends_at and ends_at <= starts_at:
+            raise serializers.ValidationError({"ends_at": "Tugash vaqti boshlanishdan keyin bo'lishi kerak."})
         if t == Promotion.Type.BUY_X_GET_Y and not (buy_quantity and free_quantity):
             raise serializers.ValidationError("N va M miqdorlarini kiriting.")
         if t == Promotion.Type.RECEIPT_THRESHOLD and min_receipt_amount is None:
             raise serializers.ValidationError({"min_receipt_amount": "Chek summasi chegarasini kiriting."})
-        if t == Promotion.Type.BUNDLE and items is not None and any(not i.get("product") or not i.get("quantity") for i in items):
-            raise serializers.ValidationError("Komplekt uchun har bir qatorda tovar va miqdor bo'lishi kerak.")
-        if t == Promotion.Type.PERCENT and attrs.get("value", 0) > 100:
+        if t == Promotion.Type.BUNDLE and items is not None and any(
+            not i.get("product") or not i.get("quantity") or i["quantity"] <= 0 for i in items
+        ):
+            raise serializers.ValidationError("Komplekt uchun har bir qatorda tovar va musbat miqdor bo'lishi kerak.")
+        if t == Promotion.Type.BUNDLE and not (value and value > 0):
+            # 0 narxli komplekt tovarlarni tekin qilib yuboradi
+            raise serializers.ValidationError({"value": "Komplekt narxi musbat bo'lishi kerak."})
+        if t in (Promotion.Type.PERCENT, Promotion.Type.RECEIPT_THRESHOLD) and value is not None and value > 100:
             raise serializers.ValidationError({"value": "Foiz 100 dan oshmaydi."})
         if t != Promotion.Type.RECEIPT_THRESHOLD and items is not None and not items:
             raise serializers.ValidationError({"items": "Kamida bitta tovar yoki kategoriya tanlang."})

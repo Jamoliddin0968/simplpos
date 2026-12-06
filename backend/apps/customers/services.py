@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
-from apps.cashbox.services import lock_open_shift
+from apps.cashbox.services import lock_open_shift, require_cashier
 from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2
@@ -114,7 +114,10 @@ def receive_payment(customer: Customer, *, payment_method, amount, user, shift=N
     if amount <= 0:
         raise BusinessError("Summa musbat bo'lishi kerak.")
     if shift is not None:
+        # Smena berilsa, to'lov o'sha kassaning naqdiga qo'shiladi — faqat smenaning hozirgi kassiri qabul qiladi.
+        # Smenasiz (back-office) to'lov avvalgidek ruxsat etiladi.
         shift = lock_open_shift(shift.pk)
+        require_cashier(shift, user)
     customer = lock_customer(customer.pk)
     payment = CustomerPayment.objects.create(
         number=DocumentSequence.next("customer_payment"),
@@ -158,6 +161,8 @@ def adjust_balance(customer: Customer, amount, *, user, note, opening=False):
     if r2(amount) == 0:
         raise BusinessError("Tuzatish summasi nol bo'lmasligi kerak.")
     customer = lock_customer(customer.pk)
+    if opening and customer.transactions.filter(type=CustomerTransaction.Type.OPENING_BALANCE).exists():
+        raise BusinessError("Boshlang'ich qoldiq allaqachon kiritilgan. O'zgartirish uchun tuzatish kiriting.")
     ttype = CustomerTransaction.Type.OPENING_BALANCE if opening else CustomerTransaction.Type.ADJUSTMENT
     tx = post_transaction(customer, ttype, amount, user=user, note=note)
     # Musbat tuzatish — ochiq qarz (avans bo'lsa darhol yopiladi); manfiy — eng eski qarzlarni yopadi

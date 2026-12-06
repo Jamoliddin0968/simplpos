@@ -1,7 +1,5 @@
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.forms.models import model_to_dict
-
 CENT = Decimal("0.01")
 MILLI = Decimal("0.001")
 ZERO = Decimal("0")
@@ -29,17 +27,12 @@ def vat_from_gross(total, vat_percent) -> Decimal:
     return r2(D(total) * v / (Decimal("100") + v))
 
 
-def snapshot(instance, fields=None) -> dict:
-    data = model_to_dict(instance, fields=fields)
-    return {k: (str(v) if isinstance(v, Decimal) else v) for k, v in data.items() if not hasattr(v, "read")}
-
-
 def audit(user, action, instance=None, *, entity_type=None, entity_id=None, old=None, new=None, request=None):
+    from .middleware import client_ip, current_request
     from .models import AuditLog
 
-    ip = None
-    if request is not None:
-        ip = (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0] or None
+    request = request or current_request()
+    ip = client_ip(request) if request is not None else None
     AuditLog.objects.create(
         user=user if user and user.is_authenticated else None,
         action=action,

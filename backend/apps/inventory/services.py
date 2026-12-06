@@ -263,6 +263,24 @@ def approve_write_off(write_off: WriteOff, user) -> WriteOff:
     return wo
 
 
+@transaction.atomic
+def lock_draft_write_off(write_off: WriteOff, message="Faqat qoralama tahrirlanadi.") -> WriteOff:
+    """Qoralama hujjatni bloklab qayta o'qiydi. Bloksiz nusxa bilan saqlash parallel `approve_write_off`
+    tugashini kutib, tasdiqlangan hujjat ustidan yozib yuborardi (holat yoki qatorlar)."""
+    wo = WriteOff.objects.select_for_update().get(pk=write_off.pk)
+    if wo.status != WriteOff.Status.DRAFT:
+        raise BusinessError(message)
+    return wo
+
+
+@transaction.atomic
+def cancel_write_off(write_off: WriteOff, user) -> WriteOff:
+    wo = lock_draft_write_off(write_off, "Faqat qoralama bekor qilinadi.")
+    wo.status = WriteOff.Status.CANCELLED
+    wo.save(update_fields=["status", "updated_at"])
+    return wo
+
+
 # ---------------- Inventarizatsiya ----------------
 
 

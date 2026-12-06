@@ -50,6 +50,8 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     # Do'kon sxemasini tanlaydi (X-Shop) — DB ga murojaat qiladigan middleware'lardan oldin
     "apps.shops.middleware.ShopMiddleware",
+    # Joriy so'rov kontekstda: audit jurnali IP manzilni oladi
+    "apps.core.middleware.RequestContextMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -130,6 +132,16 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "COMPONENT_SPLIT_REQUEST": True,
 }
+if not DEBUG:
+    # Production'da API sxemasi va Swagger faqat platforma adminlariga (/admin/ orqali kirgan staff)
+    SPECTACULAR_SETTINGS |= {
+        "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
+        "SERVE_AUTHENTICATION": ["rest_framework.authentication.SessionAuthentication"],
+    }
+
+# Faqat ishonchli proksi (Caddy) ortida True: u X-Forwarded-For ni mijoz IP si bilan yozadi.
+# Proksisiz (masalan Windows lokal o'rnatma) sarlavhani mijozning o'zi soxtalashtira oladi.
+USE_X_FORWARDED_FOR = env.bool("USE_X_FORWARDED_FOR", default=False)
 
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 CORS_ALLOW_HEADERS = (*default_headers, "x-shop")
@@ -137,6 +149,11 @@ CORS_ALLOW_HEADERS = (*default_headers, "x-shop")
 # Ko'p do'konli rejim (server/SaaS): har do'kon alohida PostgreSQL sxemasida (apps/shops).
 # Sukut bo'yicha o'chiq — bitta do'kon (masalan, Windows lokal o'rnatma). docker-compose.yml da yoqilgan.
 MULTI_SHOP = env.bool("MULTI_SHOP", default=False)
+if MULTI_SHOP and "postgresql" not in DATABASES["default"]["ENGINE"]:
+    # Aks holda rejim jimgina o'chib, barcha do'konlar bitta (SQLite) bazaga yozilardi
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("MULTI_SHOP=True faqat PostgreSQL bilan ishlaydi: DATABASE_URL ni bering.")
 
 # ---------------- Production (DEBUG=False) ----------------
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -145,7 +162,6 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 LOGGING = {
     "version": 1,

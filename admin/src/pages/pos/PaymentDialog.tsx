@@ -9,7 +9,7 @@ import { MoneyInput, type NumInputRef } from '../../components/inputs'
 import { useRefList } from '../../hooks/useTable'
 import { showError } from '../../lib/feedback'
 import { fmtMoney, num, toApiDate } from '../../lib/format'
-import type { Cart } from './useCart'
+import { TOTAL_CHANGED_TEXT, type Cart } from './useCart'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 
@@ -123,12 +123,20 @@ export function PaymentDialog({
         return
       }
       attempt.current ??= { payload: signature, key: checkoutKey() }
-      const { data } = await api.post<Sale>('sales/', { ...payload, idempotency_key: attempt.current.key })
+      // expected_total — kassir ko'rgan summa: narx o'zgargan bo'lsa server farqni nasiyaga aylantirmaydi, xato qaytaradi.
+      // Imzoga kirmaydi: qayta yuborishda quote yangilangan bo'lsa ham o'sha chek qayta yuboriladi.
+      const { data } = await api.post<Sale>('sales/', {
+        ...payload,
+        expected_total: String(cart.quote.total),
+        idempotency_key: attempt.current.key,
+      })
       attempt.current = null
       onDone(data)
     } catch (e) {
       if (isAxiosError(e) && e.response && [400, 403, 404, 422].includes(e.response.status)) {
         attempt.current = null
+        // Narx o'zgargan: yangi summani ko'rsatamiz, kassir qayta tasdiqlaydi
+        if (JSON.stringify(e.response.data ?? '').includes(TOTAL_CHANGED_TEXT)) cart.requote()
       }
       showError(e)
     } finally {
