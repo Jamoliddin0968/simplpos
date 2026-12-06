@@ -13,7 +13,7 @@ from apps.core.models import DocumentSequence, Store
 from apps.core.utils import r2
 
 from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff, WriteOffItem
-from .services import approve_write_off, complete_inventory, create_inventory, start_inventory
+from .services import approve_write_off, cancel_inventory, complete_inventory, create_inventory, save_inventory_counts, start_inventory
 
 
 class BatchSerializer(serializers.ModelSerializer):
@@ -146,23 +146,9 @@ class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
         """GET — qatorlar; POST [{id, actual_quantity}] — sanalgan miqdorlarni saqlash."""
         inv = self.get_object()
         if request.method == "POST":
-            if inv.status != Inventory.Status.COUNTING:
-                raise BusinessError("Inventarizatsiya sanash holatida emas.")
             counts = InventoryCountSerializer(data=request.data, many=True)
             counts.is_valid(raise_exception=True)
-            with transaction.atomic():
-                for row in counts.validated_data:
-                    item = inv.items.filter(pk=row["id"]).first()
-                    if not item:
-                        continue
-                    item.actual_quantity = row.get("actual_quantity")
-                    # Taxminiy farq (snapshot bo'yicha). Yakunlashda sanash paytidagi harakatlar bilan qayta hisoblanadi.
-                    if item.actual_quantity is None:
-                        item.difference = item.difference_amount = None
-                    else:
-                        item.difference = item.actual_quantity - item.expected_quantity
-                        item.difference_amount = r2(item.difference * item.cost_price)
-                    item.save(update_fields=["actual_quantity", "difference", "difference_amount"])
+            save_inventory_counts(inv, counts.validated_data)
         qs = inv.items.select_related("product", "batch").order_by("product__name")
         search = request.query_params.get("search")
         if search:
@@ -176,12 +162,7 @@ class InventoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        inv = self.get_object()
-        if inv.status in (Inventory.Status.COMPLETED, Inventory.Status.CANCELLED):
-            raise BusinessError("Yakunlangan inventarizatsiyani bekor qilib bo'lmaydi.")
-        inv.status = Inventory.Status.CANCELLED
-        inv.save(update_fields=["status", "updated_at"])
-        return Response(self.get_serializer(inv).data)
+        return Response(self.get_serializer(cancel_inventory(self.get_object())).data)
 
 
 # ---------------- Hisobdan chiqarish ----------------

@@ -11,22 +11,32 @@ import 'offline_store.dart';
 import 'offline_sync.dart';
 
 class OfflineScreen extends StatefulWidget {
-  const OfflineScreen({super.key, this.session, this.cashier, this.shift});
+  const OfflineScreen({
+    super.key,
+    this.session,
+    this.cashier,
+    this.shift,
+    this.store,
+    this.apiFactory,
+  });
 
   final PosApi? session;
   final int? cashier;
   final int? shift;
+  final OfflineStore? store;
+  final PosApi Function(String)? apiFactory;
 
   @override
   State<OfflineScreen> createState() => _OfflineScreenState();
 }
 
 class _OfflineScreenState extends State<OfflineScreen> {
-  final store = OfflineStore.device;
+  late final store = widget.store ?? OfflineStore.device;
   late final sync = OfflineSync(store);
   final search = TextEditingController();
   final reference = TextEditingController();
   PosApi? authenticated;
+  bool sessionRejected = false;
   Json? lease;
   Json snapshot = {};
   Json stock = {};
@@ -41,7 +51,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
   String? error;
   Timer? timer;
 
-  PosApi? get api => authenticated ?? widget.session;
+  PosApi? get api => authenticated ?? (sessionRejected ? null : widget.session);
   bool get cardDraft => lease?['draft'] != null;
   bool get locked => busy || cardDraft || lease?['sealed'] == 1;
   List<Json> get catalog => rows(snapshot['catalog']);
@@ -66,8 +76,10 @@ class _OfflineScreenState extends State<OfflineScreen> {
 
   Future<void> initialize() async {
     try {
-      if (widget.session case final client?) {
-        await sync.activate(client, widget.cashier!, widget.shift!);
+      if (widget.session != null) {
+        await withSession(
+          (api) => sync.activate(api, widget.cashier!, widget.shift!),
+        );
       }
       await refresh(restoreDraft: true);
       initialized = true;
@@ -124,7 +136,9 @@ class _OfflineScreenState extends State<OfflineScreen> {
       barrierDismissible: false,
       builder: (dialog) => _ReconnectDialog(
         onLogin: () async {
-          final client = PosApi(source['server'] as String);
+          final client = (widget.apiFactory ?? PosApi.new)(
+            source['server'] as String,
+          );
           try {
             final user = await client.login(username.trim(), password);
             if (user['id'] != source['cashier']) {
@@ -148,6 +162,36 @@ class _OfflineScreenState extends State<OfflineScreen> {
     return client;
   }
 
+  void rejectSession() {
+    authenticated?.close();
+    authenticated = null;
+    sessionRejected = true;
+  }
+
+  Future<void> withSession(
+    Future<void> Function(PosApi) action, {
+    bool quiet = false,
+  }) async {
+    final client = quiet ? api : await connect();
+    if (client == null) return;
+    try {
+      await action(client);
+    } on PosError catch (error) {
+      if (error.status != 401) rethrow;
+      rejectSession();
+      lease = await store.state();
+      if (quiet || !mounted) rethrow;
+      final renewed = await connect();
+      if (renewed == null) return;
+      try {
+        await action(renewed);
+      } on PosError catch (retryError) {
+        if (retryError.status == 401) rejectSession();
+        rethrow;
+      }
+    }
+  }
+
   Future<void> upload({bool quiet = false}) async {
     if (syncing || busy) return;
     setState(() {
@@ -155,9 +199,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
       if (!quiet) error = null;
     });
     try {
-      final client = quiet ? api : await connect();
-      if (client == null) return;
-      await sync.upload(client);
+      await withSession(sync.upload, quiet: quiet);
       await refresh();
     } catch (e) {
       await refresh();
@@ -173,10 +215,14 @@ class _OfflineScreenState extends State<OfflineScreen> {
     if (cardDraft || basket.isNotEmpty) {
       throw const PosError('Avval savatni yoki terminal to‘lovini yakunlang.');
     }
-    final client = await connect();
-    if (client == null) return;
-    await sync.release(client);
-    if (mounted) Navigator.pop(context);
+    await withSession(sync.release);
+    final released = await store.state() == null;
+    if (mounted && released) {
+      Navigator.pop(
+        context,
+        widget.session != null && sessionRejected ? true : null,
+      );
+    }
   });
 
   int left(Json product) {

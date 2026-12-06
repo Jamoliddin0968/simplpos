@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { isCancel } from 'axios'
 import { api, setAuthLostHandler, shop, tokens } from '../api/client'
 import type { Me } from '../api/types'
 
@@ -37,26 +38,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(!!tokens.access)
 
   useEffect(() => {
-    setAuthLostHandler(() => setUser(null))
-    if (!tokens.access) return
-    api
-      .get<Me>('auth/me/')
-      .then((r) => setUser(r.data))
-      .catch(() => {
-        tokens.clear()
-        setUser(null)
-      })
-      .finally(() => setLoading(false))
-  }, [])
+    let active = true
+    setAuthLostHandler(() => {
+      qc.clear()
+      setUser(null)
+    })
+    if (tokens.access) {
+      api
+        .get<Me>('auth/me/')
+        .then((r) => {
+          if (active) setUser(r.data)
+        })
+        .catch((error) => {
+          if (!active || isCancel(error)) return
+          tokens.clear()
+          qc.clear()
+          setUser(null)
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }
+    return () => {
+      active = false
+      setAuthLostHandler(() => {})
+    }
+  }, [qc])
 
   const login = useCallback(async (username: string, password: string) => {
+    tokens.clear()
+    qc.clear()
+    setUser(null)
     // Do'kon login bo'yicha aniqlanadi — eski do'kon kodini yubormaymiz
     shop.set(null)
     const { data } = await api.post('auth/login/', { username, password })
     shop.set(data.user?.shop?.code)
     tokens.set(data.access, data.refresh)
     setUser(data.user)
-  }, [])
+  }, [qc])
 
   const navigate = useNavigate()
   // Qo'lda chiqish: login sahifasi oldingi foydalanuvchining sahifasini eslab qolmasin —

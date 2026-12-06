@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import F, Max, Sum
 from django.utils import timezone
 
 from apps.catalog.models import Product
@@ -270,11 +270,12 @@ def start_inventory(inventory: Inventory) -> Inventory:
     inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
     if inv.status != Inventory.Status.DRAFT:
         raise BusinessError("Inventarizatsiya allaqachon boshlangan.")
-    products = Product.objects.filter(is_active=True).select_related("stock")
+    products = Product.objects.filter(is_active=True)
     if inv.category_id:
         products = products.filter(category_id__in=inv.category.descendant_ids())
+    products = lock_products(products.values_list("id", flat=True))
     lines = []
-    for p in products:
+    for p in products.values():
         if p.track_expiry:
             # Manfiy partiyalar ham sanaladi — sanash natijasi ularni tuzatadi
             for b in p.batches.exclude(stock__quantity=0).filter(stock__isnull=False).select_related("stock"):
@@ -288,11 +289,66 @@ def start_inventory(inventory: Inventory) -> Inventory:
     return inv
 
 
-def _movements_since(product_id, batch_id, since) -> Decimal:
-    qs = StockMovement.objects.filter(product_id=product_id, created_at__gt=since).exclude(document_type="inventory")
-    if batch_id:
-        qs = qs.filter(batch_id=batch_id)
-    return D(qs.aggregate(s=Sum("quantity"))["s"])
+@transaction.atomic
+def save_inventory_counts(inventory: Inventory, counts) -> None:
+    inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
+    if inv.status != Inventory.Status.COUNTING:
+        raise BusinessError("Inventarizatsiya sanash holatida emas.")
+    items = {
+        item.pk: item
+        for item in inv.items.filter(pk__in=[row["id"] for row in counts])
+    }
+    lock_products([item.product_id for item in items.values()])
+    for row in counts:
+        item = items.get(row["id"])
+        if item is None:
+            continue
+        item.actual_quantity = row.get("actual_quantity")
+        item.counted_expected_quantity = item.counted_movement_id = None
+        item.difference = item.difference_amount = None
+        if item.actual_quantity is not None:
+            if item.batch_id:
+                stock = BatchStock.objects.filter(batch_id=item.batch_id)
+            else:
+                stock = Stock.objects.filter(product_id=item.product_id)
+            item.counted_expected_quantity = D(stock.values_list("quantity", flat=True).first())
+            item.counted_movement_id = (
+                StockMovement.objects.filter(product_id=item.product_id).aggregate(last=Max("id"))["last"] or 0
+            )
+            item.difference = r3(item.actual_quantity - item.counted_expected_quantity)
+            item.difference_amount = r2(item.difference * item.cost_price)
+        item.save(update_fields=[
+            "actual_quantity", "counted_expected_quantity", "counted_movement_id", "difference", "difference_amount",
+        ])
+
+
+def _inventory_difference(item: InventoryItem, inv: Inventory) -> Decimal:
+    movements = StockMovement.objects.filter(product_id=item.product_id)
+    if item.batch_id:
+        movements = movements.filter(batch_id=item.batch_id)
+    if item.counted_expected_quantity is None or item.counted_movement_id is None:
+        # Old counts have no reliable movement cutoff. They remain usable when
+        # stock has stayed unchanged since the original snapshot.
+        if movements.filter(created_at__gte=inv.started_at).exists():
+            raise BusinessError("Qoldiq o‘zgargan. Sanalgan miqdorni qayta tekshiring va saqlang.")
+        return r3(item.actual_quantity - item.expected_quantity)
+    # Ordinary sales and receipts after counting must stay in stock. A second
+    # inventory can already have reconciled the same discrepancy, so account for
+    # its correction before applying this count.
+    corrections = movements.filter(
+        id__gt=item.counted_movement_id, document_type="inventory",
+    ).exclude(document_id=inv.pk).aggregate(total=Sum("quantity"))["total"]
+    return r3(item.actual_quantity - item.counted_expected_quantity - D(corrections))
+
+
+@transaction.atomic
+def cancel_inventory(inventory: Inventory) -> Inventory:
+    inv = Inventory.objects.select_for_update().get(pk=inventory.pk)
+    if inv.status in (Inventory.Status.COMPLETED, Inventory.Status.CANCELLED):
+        raise BusinessError("Yakunlangan inventarizatsiyani bekor qilib bo'lmaydi.")
+    inv.status = Inventory.Status.CANCELLED
+    inv.save(update_fields=["status", "updated_at"])
+    return inv
 
 
 @transaction.atomic
@@ -305,9 +361,7 @@ def complete_inventory(inventory: Inventory, user) -> Inventory:
     shortage = surplus = ZERO
     for item in items:
         product = products[item.product_id]
-        # Sanash paytidagi savdo/kirimlarni hisobga olish
-        expected_now = item.expected_quantity + _movements_since(item.product_id, item.batch_id, inv.started_at)
-        diff = r3(item.actual_quantity - expected_now)
+        diff = _inventory_difference(item, inv)
         item.difference = diff
         item.difference_amount = r2(diff * item.cost_price)
         item.save(update_fields=["difference", "difference_amount"])

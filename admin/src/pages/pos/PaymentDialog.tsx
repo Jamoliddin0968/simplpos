@@ -39,9 +39,10 @@ export function PaymentDialog({
   onDone: (sale: Sale) => void
 }) {
   const { can } = useAuth()
-  const { data: methodsRaw } = useRefList<PaymentMethod>('payment-methods/')
+  const { data: methodsRaw, isPending: methodsLoading, isError: methodsError, refetch: reloadMethods } = useRefList<PaymentMethod>('payment-methods/')
   const methods = useMemo(() => (methodsRaw ?? []).filter((m) => m.is_active), [methodsRaw])
   const cashMethod = methods.find((m) => m.type === 'cash')
+  const methodsReady = !methodsLoading && !methodsError
   const total = num(cart.quote?.total)
 
   const [cashGiven, setCashGiven] = useState<string>('')
@@ -67,8 +68,8 @@ export function PaymentDialog({
 
   const nonCash = methods.filter((m) => m.id !== cashMethod?.id)
   const nonCashSum = r2(nonCash.reduce((s, m) => s + num(amounts[m.id]), 0))
-  const given = num(cashGiven)
-  const cashApplied = r2(Math.max(0, Math.min(given, total - nonCashSum)))
+  const given = cashMethod ? num(cashGiven) : 0
+  const cashApplied = cashMethod ? r2(Math.max(0, Math.min(given, total - nonCashSum))) : 0
   const change = r2(Math.max(0, given - cashApplied))
   const paid = r2(nonCashSum + cashApplied)
   const debt = r2(Math.max(0, total - paid))
@@ -94,7 +95,7 @@ export function PaymentDialog({
   const missingRef = nonCash.find((m) => m.requires_reference && num(amounts[m.id]) > 0 && !refs[m.id]?.trim())
 
   const submit = async () => {
-    if (submitting.current || !cart.quote || overpaid || debtProblem || missingRef) return
+    if (submitting.current || !methodsReady || !cart.quote || overpaid || debtProblem || missingRef) return
     submitting.current = true
     setSaving(true)
     try {
@@ -152,7 +153,7 @@ export function PaymentDialog({
             type="primary"
             size="large"
             loading={saving}
-            disabled={!!debtProblem || overpaid || !!missingRef || !cart.quote}
+            disabled={!methodsReady || !!debtProblem || overpaid || !!missingRef || !cart.quote}
             onClick={submit}
           >
             {debt > 0 ? `Nasiya bilan yakunlash` : 'Yakunlash'} (Enter)
@@ -168,6 +169,13 @@ export function PaymentDialog({
           }
         }}
       >
+        {methodsLoading && <Alert type="info" message="To‘lov usullari yuklanmoqda…" />}
+        {methodsError && <Alert
+          type="error"
+          message="To‘lov usullarini yuklab bo‘lmadi."
+          action={<Button size="small" onClick={() => reloadMethods()}>Qayta urinish</Button>}
+        />}
+        {methodsReady && methods.length === 0 && <Alert type="warning" message="Faol to‘lov usuli yo‘q." />}
         <Row gutter={16} style={{ marginBottom: 12 }}>
           <Col span={8}>
             <Statistic title="To'lanadi" value={fmtMoney(total)} valueStyle={{ fontSize: 22, fontWeight: 600 }} />

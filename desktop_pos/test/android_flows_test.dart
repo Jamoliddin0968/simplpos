@@ -207,23 +207,56 @@ void main() {
       await tester.tap(find.text('Yakunlash'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(submissions, isEmpty);
+      await tester.ensureVisible(find.text('Terminal to‘lovini boshlash'));
+      await tester.tap(find.text('Terminal to‘lovini boshlash'));
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getKeys().where((key) => key.startsWith('terminal:')),
+        hasLength(1),
+      );
+      await tester.tap(find.text('Bekor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terminal to‘lovini davom ettirish'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(CheckboxListTile));
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        false,
+      );
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Bekor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terminal to‘lovini davom ettirish'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        true,
+      );
       await tester.tap(find.text('Yakunlash'));
       await tester.pumpAndSettle();
       expect(submissions, hasLength(1));
       await tester.ensureVisible(
-        find.textContaining('Terminaldan qayta to‘lov olmang'),
+        find.text(
+          'Oldingi sotuv javobi kelmadi. Terminaldan qayta to‘lov olmang. Sotuvni shu ma’lumotlar bilan yuboring.',
+        ),
       );
       expect(
-        find.textContaining('Terminaldan qayta to‘lov olmang'),
+        find.text(
+          'Oldingi sotuv javobi kelmadi. Terminaldan qayta to‘lov olmang. Sotuvni shu ma’lumotlar bilan yuboring.',
+        ),
         findsOneWidget,
       );
       await tester.tap(find.text('Yakunlash'));
       await tester.pumpAndSettle();
       expect(submissions, hasLength(2));
       expect(submissions[0], submissions[1]);
+      expect(
+        prefs.getKeys().where((key) => key.startsWith('terminal:')),
+        isEmpty,
+      );
       expect(rows(submissions[1]['payments']).single['payment_method_id'], 2);
       expect(tester.takeException(), isNull);
     },

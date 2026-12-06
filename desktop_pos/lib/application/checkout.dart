@@ -41,10 +41,20 @@ class Checkout extends ChangeNotifier {
   String? _attemptKey;
   String? _attemptSignature;
   String get _pendingKey => 'checkout:$key';
+  String get _terminalKey => 'terminal:$key';
+  bool get salePending => prefs.getStringList(_pendingKey) != null;
+
+  Json get terminalPayment {
+    try {
+      return map(jsonDecode(prefs.getString(_terminalKey) ?? '{}'));
+    } on FormatException {
+      return {};
+    }
+  }
 
   Json get pendingPayment {
     final saved = prefs.getStringList(_pendingKey);
-    if (saved == null || saved.length != 3) return {};
+    if (saved == null || saved.length != 3) return terminalPayment;
     try {
       return map(jsonDecode(saved[2]));
     } on FormatException {
@@ -52,9 +62,50 @@ class Checkout extends ChangeNotifier {
     }
   }
 
+  Future<void> holdTerminal(
+    List<Json> payments,
+    String? dueDate, {
+    bool confirmed = false,
+  }) async {
+    if (salePending) {
+      throw const PosError('Avval yuborilgan sotuvni tekshiring.');
+    }
+    final storedCart = await prefs.setString(
+      key,
+      jsonEncode({
+        'lines': lines.map((line) => line.saved).toList(),
+        'customer': customer,
+        'discount': decimal(receiptDiscount),
+      }),
+    );
+    if (!storedCart ||
+        !await prefs.setString(
+          _terminalKey,
+          jsonEncode({
+            'payments': payments,
+            'due': dueDate,
+            'confirmed': confirmed,
+            'total': decimal(total),
+          }),
+        )) {
+      throw const PosError('Terminal to‘lovini qurilmaga saqlab bo‘lmadi.');
+    }
+    notifyListeners();
+  }
+
+  Future<void> cancelTerminal() async {
+    if (salePending) {
+      throw const PosError('Avval yuborilgan sotuvni tekshiring.');
+    }
+    if (!await prefs.remove(_terminalKey)) {
+      throw const PosError('Terminal holatini saqlab bo‘lmadi.');
+    }
+    notifyListeners();
+  }
+
   bool get needsApproval =>
       error?.startsWith('Chegirma limitdan oshdi') == true;
-  int get total => minor(quote?['total']);
+  int get total => minor(terminalPayment['total'] ?? quote?['total']);
 
   Json get payload => {
     'items': lines.map((line) => line.payload).toList(),
@@ -167,6 +218,7 @@ class Checkout extends ChangeNotifier {
       if (!stored) throw const PosError('Sotuvni qurilmaga saqlab bo‘lmadi.');
       final sale = await api.sell({...body, 'idempotency_key': _attemptKey});
       _attemptKey = _attemptSignature = null;
+      await prefs.remove(_terminalKey);
       clear();
       await prefs.remove(_pendingKey);
       return sale;

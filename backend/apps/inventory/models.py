@@ -142,6 +142,9 @@ class InventoryItem(models.Model):
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     expected_quantity = qty()
     actual_quantity = qty(null=True, blank=True)
+    # Stock and movement cutoff captured atomically when the counted amount is saved.
+    counted_expected_quantity = qty(null=True, blank=True)
+    counted_movement_id = models.BigIntegerField(null=True, blank=True)
     difference = qty(null=True, blank=True)
     cost_price = money()
     difference_amount = money(null=True, blank=True)
