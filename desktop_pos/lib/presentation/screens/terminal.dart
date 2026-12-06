@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'camera_scan.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:simplpos_cashier/core/values.dart';
 import 'package:simplpos_cashier/application/cashier_session.dart';
 import 'package:simplpos_cashier/application/checkout.dart';
 import 'package:simplpos_cashier/domain/cart_line.dart';
+import 'package:simplpos_cashier/features/offline/offline_screen.dart';
 import 'package:simplpos_cashier/application/providers.dart';
 import 'package:simplpos_cashier/presentation/shared/widgets.dart';
 import 'package:simplpos_cashier/presentation/dialogs/forms.dart';
@@ -18,7 +22,14 @@ import 'package:simplpos_cashier/presentation/dialogs/returns.dart';
 import 'package:simplpos_cashier/presentation/dialogs/shift_reports.dart';
 
 class Terminal extends ConsumerStatefulWidget {
-  const Terminal({super.key, required this.scope});
+  const Terminal({
+    super.key,
+    required this.scope,
+    this.onManagement,
+    this.onSignOut,
+  });
+  final VoidCallback? onManagement;
+  final VoidCallback? onSignOut;
   final CheckoutScope scope;
 
   @override
@@ -31,6 +42,13 @@ class _TerminalState extends ConsumerState<Terminal> {
   final scanner = FocusNode(debugLabel: 'Shtrix-kod');
   CartLine? selected;
   bool busy = false;
+  bool get android => defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> camera() async {
+    final code = await scanWithCamera(context);
+    if (code != null && mounted) await scan(code);
+  }
+
   Cashier get s => ref.read(cashierProvider);
 
   @override
@@ -44,7 +62,9 @@ class _TerminalState extends ConsumerState<Terminal> {
   }
 
   void focusScanner() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && !busy && scanner.canRequestFocus) scanner.requestFocus();
+    if (mounted && !android && !busy && scanner.canRequestFocus) {
+      scanner.requestFocus();
+    }
   });
 
   @override
@@ -59,6 +79,7 @@ class _TerminalState extends ConsumerState<Terminal> {
   bool _keys(KeyEvent event) {
     if (event is! KeyDownEvent ||
         busy ||
+        android && cart.pendingPayment.isNotEmpty ||
         ModalRoute.of(context)?.isCurrent != true) {
       return false;
     }
@@ -89,7 +110,7 @@ class _TerminalState extends ConsumerState<Terminal> {
     } on PosError catch (e) {
       if (mounted) {
         toast(context, e);
-        if (e.status == 401) s.signOut();
+        if (e.status == 401) (widget.onSignOut ?? s.signOut)();
       }
     } catch (e) {
       if (mounted) toast(context, e);
@@ -184,6 +205,7 @@ class _TerminalState extends ConsumerState<Terminal> {
   @override
   Widget build(BuildContext context) {
     ref.watch(checkoutProvider(widget.scope));
+    if (android) return _mobile();
     return Scaffold(
       body: Column(
         children: [
@@ -211,7 +233,240 @@ class _TerminalState extends ConsumerState<Terminal> {
     );
   }
 
-  Widget _header() => Container(
+  Future<void> startOffline() => wrap(() async {
+    if (cart.lines.isNotEmpty || cart.pendingPayment.isNotEmpty) {
+      toast(context, 'Avval joriy savatni yakunlang.');
+      return;
+    }
+    if (!await confirm(
+          context,
+          'Tovar qoldig‘i ushbu oflayn smena uchun band qilinadi.',
+          'Oflayn rejimni boshlash',
+        ) ||
+        !mounted) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => OfflineScreen(
+          session: s.api,
+          cashier: s.user!['id'] as int,
+          shift: s.shiftId,
+        ),
+      ),
+    );
+  });
+
+  Widget _mobile() {
+    final pending = cart.pendingPayment.isNotEmpty;
+    final editingDisabled = busy || pending;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Kassa · ${s.register?['name'] ?? ''}'),
+        actions: [
+          if (Platform.isAndroid)
+            IconButton(
+              onPressed: busy || pending ? null : startOffline,
+              tooltip: 'Oflayn kassa',
+              icon: const Icon(Icons.cloud_off_outlined),
+            ),
+          if (widget.onManagement case final open?)
+            IconButton(
+              onPressed: busy ? null : open,
+              tooltip: 'Boshqaruv',
+              icon: const Icon(Icons.dashboard_outlined),
+            ),
+          IconButton(
+            onPressed: busy
+                ? null
+                : () => showModalBottomSheet<void>(
+                    context: context,
+                    useSafeArea: true,
+                    builder: (context) => SingleChildScrollView(
+                      child: SafeArea(
+                        top: false,
+                        child: _header(
+                          afterClose: () => Navigator.pop(context),
+                        ),
+                      ),
+                    ),
+                  ),
+            tooltip: 'Kassa amallari',
+            icon: const Icon(Icons.more_vert),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: input(
+                      controller: scanField,
+                      focus: scanner,
+                      hint: 'Shtrix-kod',
+                      enabled: !editingDisabled,
+                      submit: scan,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: editingDisabled ? null : camera,
+                    tooltip: 'Kamera',
+                    icon: const Icon(Icons.qr_code_scanner),
+                  ),
+                  IconButton(
+                    onPressed: editingDisabled ? null : search,
+                    tooltip: 'Qidirish',
+                    icon: const Icon(Icons.search),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: cart.lines.isEmpty
+                  ? const Center(child: Text('Savat bo‘sh'))
+                  : ListView.separated(
+                      itemCount: cart.lines.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final line = cart.lines[index];
+                        return ListTile(
+                          key: ObjectKey(line),
+                          title: Text(line.name),
+                          subtitle: Text(
+                            '${quantity(line.count)} · ${money(line.item['unit_price'])} so‘m',
+                          ),
+                          onTap: editingDisabled
+                              ? null
+                              : () => _editMobileLine(line),
+                          trailing: IconButton(
+                            onPressed: editingDisabled
+                                ? null
+                                : () => remove(line),
+                            tooltip: 'O‘chirish',
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            if (pending)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'Oldingi sotuvni yakunlang. Terminaldan qayta to‘lov olmang.',
+                ),
+              ),
+            if (cart.error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(cart.error!, maxLines: 2),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: editingDisabled ? null : customer,
+                    tooltip: 'Mijoz tanlash',
+                    icon: const Icon(Icons.person_outline),
+                  ),
+                  IconButton(
+                    onPressed: editingDisabled
+                        ? null
+                        : () => showModalBottomSheet<void>(
+                            context: context,
+                            useSafeArea: true,
+                            builder: (_) => Consumer(
+                              builder: (_, ref, _) {
+                                ref.watch(checkoutProvider(widget.scope));
+                                return Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: SafeArea(
+                                    top: false,
+                                    child: _right(showPay: false),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                    tooltip: 'Savat tafsilotlari',
+                    icon: const Icon(Icons.receipt_long_outlined),
+                  ),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: busy || cart.lines.isEmpty || cart.quoting
+                          ? null
+                          : pay,
+                      child: Text(
+                        cart.needsApproval
+                            ? 'Chegirmani tasdiqlash'
+                            : pending
+                            ? 'Sotuvni qayta yuborish'
+                            : "To‘lash · ${money(decimal(cart.total))} so‘m",
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editMobileLine(CartLine line) => wrap(() async {
+    var count = quantity(line.count);
+    var discount = decimal(line.discount);
+    final canDiscount =
+        s.can('sale.discount') || s.can('sale.discount_unlimited');
+    final saved = await formDialog<bool>(
+      context,
+      title: line.name,
+      content: (_, disabled, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          input(
+            initial: count,
+            label: 'Miqdor',
+            enabled: !disabled,
+            change: (value) => count = value,
+          ),
+          if (canDiscount)
+            input(
+              initial: discount,
+              label: 'Chegirma',
+              enabled: !disabled,
+              change: (value) => discount = value,
+            ),
+        ],
+      ),
+      save: () async {
+        if (number(count) <= 0 || minor(discount) < 0) {
+          throw const PosError('Miqdor yoki chegirma noto‘g‘ri.');
+        }
+        line.count = number(count);
+        if (canDiscount) line.discount = minor(discount);
+        cart.changed();
+        return true;
+      },
+    );
+    if (saved == true && line.needsMarks && mounted) await mark(line);
+  });
+
+  VoidCallback? _menuAction(VoidCallback? close, VoidCallback? run) =>
+      run == null
+      ? null
+      : () {
+          close?.call();
+          run();
+        };
+
+  Widget _header({VoidCallback? afterClose}) => Container(
     color: ink,
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -235,7 +490,9 @@ class _TerminalState extends ConsumerState<Terminal> {
             ),
             action(
               '${s.register!['name']}',
-              busy ? null : () => wrap(() => s.choose(null)),
+              busy
+                  ? null
+                  : _menuAction(afterClose, () => wrap(() => s.choose(null))),
             ),
             Text(
               'Smena #${s.shiftId} · ${timeText(s.shift?['opened_at'])}',
@@ -250,26 +507,40 @@ class _TerminalState extends ConsumerState<Terminal> {
           children: [
             action(
               'Cheklar',
-              busy ? null : () => wrap(() => history(context, s)),
+              busy
+                  ? null
+                  : _menuAction(
+                      afterClose,
+                      () => wrap(() => history(context, s)),
+                    ),
               icon: Icons.history,
             ),
             if (s.can('sale.return'))
               action(
                 'Qaytarish',
-                busy ? null : () => wrap(() => returnSale(context, s)),
+                busy
+                    ? null
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() => returnSale(context, s)),
+                      ),
                 icon: Icons.undo,
-                keyHint: 'F8',
+                keyHint: android ? null : 'F8',
               ),
             if (s.can('customer.payment'))
               action(
                 "Qarz to'lovi",
                 busy
                     ? null
-                    : () => wrap(() async {
-                        if (await receiveDebt(context, s) == true && mounted) {
-                          toast(context, 'To‘lov qabul qilindi');
-                        }
-                      }),
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() async {
+                          if (await receiveDebt(context, s) == true &&
+                              mounted) {
+                            toast(context, 'To‘lov qabul qilindi');
+                          }
+                        }),
+                      ),
                 icon: Icons.account_balance_wallet_outlined,
               ),
             if (s.can('cash.operation'))
@@ -277,16 +548,25 @@ class _TerminalState extends ConsumerState<Terminal> {
                 'Kirim/chiqim',
                 busy
                     ? null
-                    : () => wrap(() async {
-                        if (await cashMovement(context, s) == true && mounted) {
-                          toast(context, 'Saqlandi');
-                        }
-                      }),
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() async {
+                          if (await cashMovement(context, s) == true &&
+                              mounted) {
+                            toast(context, 'Saqlandi');
+                          }
+                        }),
+                      ),
                 icon: Icons.attach_money,
               ),
             action(
               'X-hisobot',
-              busy ? null : () => wrap(() => shiftReport(context, s)),
+              busy
+                  ? null
+                  : _menuAction(
+                      afterClose,
+                      () => wrap(() => shiftReport(context, s)),
+                    ),
               icon: Icons.description_outlined,
             ),
             if (s.can('shift.close'))
@@ -294,7 +574,10 @@ class _TerminalState extends ConsumerState<Terminal> {
                 'Smenani yopish',
                 busy
                     ? null
-                    : () => wrap(() => shiftReport(context, s, close: true)),
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() => shiftReport(context, s, close: true)),
+                      ),
                 icon: Icons.lock_outline,
                 danger: true,
               ),
@@ -303,7 +586,9 @@ class _TerminalState extends ConsumerState<Terminal> {
               style: const TextStyle(color: Colors.white70),
             ),
             IconButton(
-              onPressed: busy ? null : s.signOut,
+              onPressed: busy
+                  ? null
+                  : _menuAction(afterClose, widget.onSignOut ?? s.signOut),
               icon: const Icon(Icons.logout, color: Colors.white),
               tooltip: 'Chiqish',
             ),
@@ -507,14 +792,14 @@ class _TerminalState extends ConsumerState<Terminal> {
         : wrapped;
   }
 
-  Widget _right() => ListView(
+  Widget _right({bool showPay = true}) => ListView(
     children: [
       panel(
         cart.customer == null
             ? action(
                 'Mijoz tanlash',
                 busy ? null : customer,
-                keyHint: 'F4',
+                keyHint: android ? null : 'F4',
                 icon: Icons.person_outline,
               )
             : Column(
@@ -647,15 +932,18 @@ class _TerminalState extends ConsumerState<Terminal> {
         ),
       ),
       const SizedBox(height: 12),
-      action(
-        "To'lash",
-        busy || cart.lines.isEmpty || cart.error != null && !cart.needsApproval
-            ? null
-            : pay,
-        primary: true,
-        keyHint: 'F9',
-        height: 64,
-      ),
+      if (showPay)
+        action(
+          "To'lash",
+          busy ||
+                  cart.lines.isEmpty ||
+                  cart.error != null && !cart.needsApproval
+              ? null
+              : pay,
+          primary: true,
+          keyHint: 'F9',
+          height: 64,
+        ),
       const SizedBox(height: 8),
       action(
         'Chekni tozalash',
@@ -676,10 +964,11 @@ class _TerminalState extends ConsumerState<Terminal> {
         danger: true,
       ),
       const SizedBox(height: 10),
-      const Text(
-        'F2 — Qidirish · F4 — Mijoz · F8 — Qaytarish · F9 — To‘lash · Del — Qatorni o‘chirish',
-        style: TextStyle(fontSize: 12, color: Colors.black45),
-      ),
+      if (showPay)
+        const Text(
+          'F2 — Qidirish · F4 — Mijoz · F8 — Qaytarish · F9 — To‘lash · Del — Qatorni o‘chirish',
+          style: TextStyle(fontSize: 12, color: Colors.black45),
+        ),
     ],
   );
 

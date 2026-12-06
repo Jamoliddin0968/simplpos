@@ -102,9 +102,9 @@ def _period(request, default_days=30):
 def _sale_items(date_from, date_to):
     from apps.sales.models import SaleItem
 
-    return SaleItem.objects.filter(
-        sale__status__in=SALE_ACTIVE_STATUSES, sale__created_at__date__gte=date_from, sale__created_at__date__lte=date_to
-    )
+    return SaleItem.objects.annotate(
+        sale_time=Coalesce("sale__offline_occurred_at", "sale__created_at"),
+    ).filter(sale__status__in=SALE_ACTIVE_STATUSES, sale_time__date__range=(date_from, date_to))
 
 
 def _return_items(date_from, date_to):
@@ -181,7 +181,9 @@ class DashboardView(ReportView):
 
         today = timezone.localdate()
         month_start = today.replace(day=1)
-        sales = Sale.objects.filter(status__in=SALE_ACTIVE_STATUSES)
+        sales = Sale.objects.filter(status__in=SALE_ACTIVE_STATUSES).annotate(
+            sale_time=Coalesce("offline_occurred_at", "created_at"),
+        )
 
         def agg(qs):
             a = qs.aggregate(total=Sum("total_amount"), count=Count("id"))
@@ -191,8 +193,8 @@ class DashboardView(ReportView):
         start = today - timedelta(days=29)
         by_day = {
             r["d"]: r
-            for r in sales.filter(created_at__date__gte=start)
-            .annotate(d=TruncDate("created_at"))
+            for r in sales.filter(sale_time__date__gte=start)
+            .annotate(d=TruncDate("sale_time"))
             .values("d")
             .annotate(total=Sum("total_amount"), count=Count("id"))
         }
@@ -205,8 +207,8 @@ class DashboardView(ReportView):
 
         warn = today + timedelta(days=Store.load().expiry_warning_days)
         data = {
-            "today": agg(sales.filter(created_at__date=today)),
-            "month": agg(sales.filter(created_at__date__gte=month_start)),
+            "today": agg(sales.filter(sale_time__date=today)),
+            "month": agg(sales.filter(sale_time__date__gte=month_start)),
             "today_gross_profit": r2(D(today_items["rev"]) - D(today_items["cost"])),
             "debtors_total": D(Customer.objects.filter(debt_balance__gt=0).aggregate(s=Sum("debt_balance"))["s"]),
             "debtors_count": Customer.objects.filter(debt_balance__gt=0).count(),
@@ -283,7 +285,9 @@ class CashierReportView(ReportView):
         from apps.sales.models import Sale, SaleReturn
 
         date_from, date_to = _period(request)
-        base = Sale.objects.filter(created_at__date__gte=date_from, created_at__date__lte=date_to)
+        base = Sale.objects.annotate(sale_time=Coalesce("offline_occurred_at", "created_at")).filter(
+            sale_time__date__range=(date_from, date_to),
+        )
         rows = {}
         for r in base.values("cashier_id", "cashier__full_name", "cashier__username").annotate(
             count=Count("id", filter=Q(status__in=SALE_ACTIVE_STATUSES)),

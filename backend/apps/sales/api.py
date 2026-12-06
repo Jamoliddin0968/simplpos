@@ -3,6 +3,7 @@ import json
 
 from django.db import transaction
 from django.db.models import F
+from django.db.models.functions import Coalesce
 from django_filters import rest_framework as df
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -14,7 +15,7 @@ from apps.core.exceptions import BusinessError
 from apps.users.api import resolve_approver
 
 from . import services
-from .models import SALE_ACTIVE_STATUSES, FiscalReceipt, Sale, SaleItem, SalePayment, SaleReturn, SaleReturnItem
+from .models import SALE_ACTIVE_STATUSES, OfflineLease, FiscalReceipt, Sale, SaleItem, SalePayment, SaleReturn, SaleReturnItem
 
 
 class SaleItemSerializer(serializers.ModelSerializer):
@@ -41,6 +42,8 @@ class SalePaymentSerializer(serializers.ModelSerializer):
 
 
 class SaleListSerializer(serializers.ModelSerializer):
+    created_at = serializers.DateTimeField(source="occurred_at", read_only=True)
+    received_at = serializers.DateTimeField(source="created_at", read_only=True)
     cashier_name = serializers.CharField(source="cashier.__str__", read_only=True)
     customer_name = serializers.CharField(source="customer.full_name", read_only=True, default=None)
     cash_register_name = serializers.CharField(source="shift.cash_register.name", read_only=True)
@@ -49,7 +52,7 @@ class SaleListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Sale
         fields = [
-            "id", "number", "created_at", "shift", "cash_register_name", "cashier", "cashier_name", "customer",
+            "id", "number", "created_at", "received_at", "shift", "cash_register_name", "cashier", "cashier_name", "customer",
             "customer_name", "status", "subtotal", "items_discount", "receipt_discount", "total_amount", "vat_amount",
             "paid_amount", "debt_amount", "debt_paid_amount", "debt_remaining", "debt_due_date",
         ]
@@ -91,6 +94,7 @@ class PaymentInSerializer(serializers.Serializer):
 
 
 class QuoteInSerializer(serializers.Serializer):
+    shift_id = serializers.IntegerField(required=False)
     items = LineInSerializer(many=True)
     customer_id = serializers.IntegerField(required=False, allow_null=True)
     receipt_discount = serializers.DecimalField(max_digits=14, decimal_places=2, required=False, default=0)
@@ -177,8 +181,8 @@ def _quote_response(q):
 
 
 class SaleFilter(df.FilterSet):
-    date_from = df.DateFilter(field_name="created_at", lookup_expr="date__gte")
-    date_to = df.DateFilter(field_name="created_at", lookup_expr="date__lte")
+    date_from = df.DateFilter(field_name="sale_time", lookup_expr="date__gte")
+    date_to = df.DateFilter(field_name="sale_time", lookup_expr="date__lte")
     has_debt = df.BooleanFilter(method="filter_has_debt")
     overdue = df.BooleanFilter(method="filter_overdue")
 
@@ -205,7 +209,9 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
                       "do_return": "sale.return", "find": "sale.return"}
 
     def get_queryset(self):
-        qs = Sale.objects.select_related("cashier", "customer", "shift__cash_register", "price_type")
+        qs = Sale.objects.select_related("cashier", "customer", "shift__cash_register", "price_type").annotate(
+            sale_time=Coalesce("offline_occurred_at", "created_at"),
+        )
         if self.action == "retrieve":
             qs = qs.prefetch_related("items__product", "items__package", "items__promotion", "items__markings",
                                      "payments__payment_method", "returns")
@@ -225,6 +231,8 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         s = QuoteInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
+        if d.get("shift_id") and OfflineLease.objects.filter(shift_id=d["shift_id"], active=True).exists():
+            raise BusinessError("Bu smena oflayn kassaga biriktirilgan.")
         q = services.calculate(user=request.user, items=d["items"], customer_id=d.get("customer_id"),
                                receipt_discount=d.get("receipt_discount", 0), approver=self._approver(d))
         return Response(_quote_response(q))

@@ -11,7 +11,7 @@ Future<void> history(BuildContext context, Cashier session) async {
   if (!context.mounted) return;
   final choice = await showDialog<int>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => WorkDialog(
       title: const Text('Smenadagi cheklar'),
       content: SizedBox(
         width: 600,
@@ -74,18 +74,16 @@ Future<void> shiftReport(
         for (final method in methods)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              children: [
-                Expanded(child: Text('${method['payment_method']}')),
-                Expanded(child: Text('Kutilgan: ${money(method['expected'])}')),
-                Expanded(
-                  child: input(
-                    hint: 'Haqiqiy summa',
-                    enabled: !busy,
-                    change: (v) => actual['${method['payment_method_id']}'] = v,
-                  ),
+            child: labeledControl(
+              '${method['payment_method']} · Kutilgan: ${money(method['expected'])}',
+              input(
+                label: 'Haqiqiy summa',
+                enabled: !busy,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
+                change: (v) => actual['${method['payment_method_id']}'] = v,
+              ),
             ),
           ),
         const SizedBox(height: 10),

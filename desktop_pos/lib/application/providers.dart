@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:simplpos_cashier/data/pos_api.dart';
@@ -36,8 +36,8 @@ final checkoutProvider = ChangeNotifierProvider.autoDispose
     });
 
 final localReadinessProvider = FutureProvider.autoDispose<bool>((ref) async {
-  final client = http.Client();
-  ref.onDispose(client.close);
+  final client = Dio();
+  ref.onDispose(() => client.close(force: true));
   final deadline = DateTime.now().add(const Duration(seconds: 25));
   while (ref.mounted && DateTime.now().isBefore(deadline)) {
     if (await isLocalServerReady(client)) return true;

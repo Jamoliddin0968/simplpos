@@ -11,6 +11,7 @@ from apps.customers import api as customers
 from apps.inventory import api as inventory
 from apps.promotions import api as promotions
 from apps.sales import api as sales
+from apps.sales.offline import OfflineView
 from apps.suppliers import api as suppliers
 from apps.users import api as users
 
@@ -54,6 +55,9 @@ router.register("supplier-payments", suppliers.SupplierPaymentViewSet)
 router.register("supplier-returns", suppliers.SupplierReturnViewSet)
 
 api_v1 = [
+    path("offline/start/", OfflineView.as_view(), {"action": "start"}),
+    path("offline/sale/", OfflineView.as_view(), {"action": "sale"}),
+    path("offline/release/", OfflineView.as_view(), {"action": "release"}),
     path("demo-requests/", marketing.DemoRequestView.as_view(), name="demo-requests"),
     path("updates/windows-x64.json", windows_updates.windows_update_manifest),
     path("updates/<str:filename>", windows_updates.windows_update_installer),

@@ -230,7 +230,7 @@ function Terminal({
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { data: store } = useStore()
-  const cart = useCart(shopKey(`pos_cart_${shift.id}`))
+  const cart = useCart(shopKey(`pos_cart_${shift.id}`), shift.id)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [markingLine, setMarkingLine] = useState<CartLine | null>(null)
   const [receipt, setReceipt] = useState<Sale | null>(null)

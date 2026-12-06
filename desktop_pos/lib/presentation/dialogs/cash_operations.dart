@@ -41,6 +41,7 @@ Future<bool?> cashMovement(BuildContext context, Cashier session) {
         const SizedBox(height: 12),
         input(
           label: 'Summa',
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: !busy,
           autofocus: true,
           change: (s) => amount = s,
@@ -96,7 +97,12 @@ Future<bool?> receiveDebt(BuildContext context, Cashier session) async {
           label: "To'lov usuli",
         ),
         const SizedBox(height: 12),
-        input(label: 'Summa', enabled: !busy, change: (s) => amount = s),
+        input(
+          label: 'Summa',
+          enabled: !busy,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          change: (s) => amount = s,
+        ),
         const SizedBox(height: 12),
         input(label: 'Izoh', enabled: !busy, change: (s) => note = s),
       ],

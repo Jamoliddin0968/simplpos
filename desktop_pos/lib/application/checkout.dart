@@ -42,6 +42,16 @@ class Checkout extends ChangeNotifier {
   String? _attemptSignature;
   String get _pendingKey => 'checkout:$key';
 
+  Json get pendingPayment {
+    final saved = prefs.getStringList(_pendingKey);
+    if (saved == null || saved.length != 3) return {};
+    try {
+      return map(jsonDecode(saved[2]));
+    } on FormatException {
+      return {};
+    }
+  }
+
   bool get needsApproval =>
       error?.startsWith('Chegirma limitdan oshdi') == true;
   int get total => minor(quote?['total']);
@@ -106,7 +116,7 @@ class Checkout extends ChangeNotifier {
     if (!quoting) return;
     _timer = Timer(const Duration(milliseconds: 250), () async {
       try {
-        final result = await api.post('sales/quote/', payload);
+        final result = await api.quoteSale({...payload, 'shift_id': shiftId});
         if (_disposed || revision != _revision) return;
         quote = result;
         error = null;
@@ -136,7 +146,7 @@ class Checkout extends ChangeNotifier {
         .convert(utf8.encode(jsonEncode({...body}..remove('approver_pin'))))
         .toString();
     final persisted = prefs.getStringList(_pendingKey);
-    if (_attemptKey == null && persisted?.length == 2) {
+    if (_attemptKey == null && (persisted?.length ?? 0) >= 2) {
       _attemptKey = persisted![0];
       _attemptSignature = persisted[1];
     }
@@ -149,11 +159,13 @@ class Checkout extends ChangeNotifier {
     _attemptSignature = signature;
     saving = true;
     try {
-      await prefs.setStringList(_pendingKey, [_attemptKey!, signature]);
-      final sale = await api.post('sales/', {
-        ...body,
-        'idempotency_key': _attemptKey,
-      });
+      final stored = await prefs.setStringList(_pendingKey, [
+        _attemptKey!,
+        signature,
+        jsonEncode({'payments': payments, 'due': dueDate}),
+      ]);
+      if (!stored) throw const PosError('Sotuvni qurilmaga saqlab bo‘lmadi.');
+      final sale = await api.sell({...body, 'idempotency_key': _attemptKey});
       _attemptKey = _attemptSignature = null;
       clear();
       await prefs.remove(_pendingKey);

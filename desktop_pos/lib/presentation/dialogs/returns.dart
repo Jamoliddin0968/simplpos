@@ -129,7 +129,7 @@ class _ReturnState extends State<_Return> {
     );
     return PopScope(
       canPop: !busy,
-      child: AlertDialog(
+      child: WorkDialog(
         title: const Text("Qaytarish (chek bo'yicha)"),
         content: modalBody(
           Column(
@@ -211,22 +211,14 @@ class _ReturnState extends State<_Return> {
     );
   }
 
-  Widget _returnLine(Json item) => Row(
-    children: [
-      Expanded(
-        child: Text('${item['product_name']} (${item['package_name']})'),
-      ),
-      Text('Qolgan: ${quantity(_left(item))}'),
-      const SizedBox(width: 12),
-      SizedBox(
-        width: 110,
-        child: input(
-          initial: '0',
-          label: 'Qaytariladi',
-          enabled: !busy && _left(item) > 0,
-          change: (v) => setState(() => amounts[item['id'] as int] = number(v)),
-        ),
-      ),
-    ],
+  Widget _returnLine(Json item) => labeledControl(
+    '${item['product_name']} (${item['package_name']}) · Qolgan: ${quantity(_left(item))}',
+    input(
+      initial: '0',
+      label: 'Qaytariladi',
+      enabled: !busy && _left(item) > 0,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      change: (v) => setState(() => amounts[item['id'] as int] = number(v)),
+    ),
   );
 }

@@ -33,6 +33,21 @@ class Cashier extends ChangeNotifier {
   bool can(String code) =>
       user?['is_superuser'] == true ||
       (user?['permissions'] as List?)?.contains(code) == true;
+  bool get canUseRegister => can('sale.create') && can('shift.open');
+
+  bool get canManageStore => const [
+    'report.sales',
+    'report.profit',
+    'report.cashier',
+    'sale.view_all',
+    'product.manage',
+    'purchase.create',
+    'inventory.manage',
+    'write_off.create',
+    'customer.manage',
+    'report.stock',
+  ].any(can);
+
   int get shiftId => shift?['id'] as int? ?? 0;
   bool get active =>
       shift != null && map(shift?['active_cashier'])['id'] == user?['id'];
@@ -44,7 +59,11 @@ class Cashier extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> signIn(String username, String password) async {
+  Future<void> signIn(
+    String username,
+    String password, {
+    bool allowManagement = false,
+  }) async {
     final generation = ++_session;
     _api?.close();
     _api = createApi(server);
@@ -53,10 +72,14 @@ class Cashier extends ChangeNotifier {
       final who = await client.login(username, password);
       if (_session != generation) return;
       user = who;
-      if (!can('sale.create') || !can('shift.open')) {
+      if (!canUseRegister && !(allowManagement && canManageStore)) {
         throw const PosError('Ushbu hisob uchun kassa ruxsati yo‘q.');
       }
-      await setup();
+      if (canUseRegister) {
+        await setup();
+      } else {
+        _notify();
+      }
     } catch (_) {
       if (_session == generation) signOut();
       rethrow;
@@ -111,10 +134,7 @@ class Cashier extends ChangeNotifier {
 
   Future<void> openShift(String opening) async {
     final generation = _session;
-    final current = await api.post('shifts/open/', {
-      'cash_register': register!['id'],
-      'opening_cash': opening,
-    });
+    final current = await api.openShift(register!['id'] as int, opening);
     if (generation != _session) return;
     shift = current;
     _notify();
@@ -122,10 +142,11 @@ class Cashier extends ChangeNotifier {
 
   Future<void> takeShift(String amount) async {
     final generation = _session;
-    final current = await api.post('shifts/$shiftId/change_cashier/', {
-      'cashier': user!['id'],
-      'handover_cash': amount.isEmpty ? null : amount,
-    });
+    final current = await api.takeShift(
+      shiftId,
+      user!['id'] as int,
+      amount.isEmpty ? null : amount,
+    );
     if (generation != _session) return;
     shift = current;
     _notify();

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
@@ -192,22 +193,31 @@ class _SearchResultsState extends State<SearchResults> {
       ),
       const SizedBox(height: 10),
       if (busy) const LinearProgressIndicator(),
-      if (error != null) alert(error!, danger: true),
-      if (!busy && error == null && results.isEmpty)
-        const Padding(padding: EdgeInsets.all(20), child: Text('Topilmadi')),
       Expanded(
-        child: ListView.separated(
-          itemCount: results.length,
-          separatorBuilder: (_, _) => const Divider(height: 1),
-          itemBuilder: (context, index) => ListTile(
-            dense: true,
-            title: Text(widget.label(results[index])),
-            subtitle: widget.subtitle == null
-                ? null
-                : Text(widget.subtitle!(results[index])),
-            onTap: busy ? null : () => widget.onPick(results[index]),
-          ),
-        ),
+        child: error != null || !busy && results.isEmpty
+            ? ListView(
+                children: [
+                  if (error != null)
+                    alert(error!, danger: true)
+                  else
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('Topilmadi'),
+                    ),
+                ],
+              )
+            : ListView.separated(
+                itemCount: results.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) => ListTile(
+                  dense: true,
+                  title: Text(widget.label(results[index])),
+                  subtitle: widget.subtitle == null
+                      ? null
+                      : Text(widget.subtitle!(results[index])),
+                  onTap: busy ? null : () => widget.onPick(results[index]),
+                ),
+              ),
       ),
     ],
   );
@@ -269,6 +279,7 @@ class _ProductSearchState extends State<_ProductSearch> {
           ),
         );
       } else {
+        FocusScope.of(context).unfocus();
         setState(() => picked = product);
       }
     } catch (e) {
@@ -279,8 +290,12 @@ class _ProductSearchState extends State<_ProductSearch> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Tovar qidirish (F2)'),
+  Widget build(BuildContext context) => WorkDialog(
+    title: Text(
+      defaultTargetPlatform == TargetPlatform.android
+          ? 'Tovar qidirish'
+          : 'Tovar qidirish (F2)',
+    ),
     content: SizedBox(
       width: 720,
       height: 400,
@@ -288,27 +303,30 @@ class _ProductSearchState extends State<_ProductSearch> {
         children: [
           if (error != null) alert(error!, danger: true),
           if (busy) const LinearProgressIndicator(),
-          if (picked != null) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('${picked!['name']} — qadoqni tanlang:'),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final pkg in rows(
-                  picked!['packages'],
-                ).where((p) => p['is_active'] == true))
-                  action(
-                    '${pkg['name']}${pkg['is_base'] == true ? '' : ' (×${quantity(number(pkg['ratio']))})'}',
-                    () => add(picked!, pkg),
+          if (picked != null)
+            Expanded(
+              child: ListView(
+                children: [
+                  Text('${picked!['name']} — qadoqni tanlang:'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final pkg in rows(
+                        picked!['packages'],
+                      ).where((p) => p['is_active'] == true))
+                        action(
+                          '${pkg['name']}${pkg['is_base'] == true ? '' : ' (×${quantity(number(pkg['ratio']))})'}',
+                          () => add(picked!, pkg),
+                        ),
+                      action('Orqaga', () => setState(() => picked = null)),
+                    ],
                   ),
-                action('Orqaga', () => setState(() => picked = null)),
-              ],
-            ),
-          ] else
+                ],
+              ),
+            )
+          else
             Expanded(
               child: SearchResults(
                 hint: 'Nomi, artikul yoki PLU',
@@ -334,8 +352,14 @@ Future<Json?> findCustomer(
 }) async {
   return showDialog<Json>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(debtors ? 'Qarzdor mijozni qidiring' : 'Mijoz (F4)'),
+    builder: (context) => WorkDialog(
+      title: Text(
+        debtors
+            ? 'Qarzdor mijozni qidiring'
+            : defaultTargetPlatform == TargetPlatform.android
+            ? 'Mijoz'
+            : 'Mijoz (F4)',
+      ),
       content: SizedBox(
         width: 480,
         height: 350,

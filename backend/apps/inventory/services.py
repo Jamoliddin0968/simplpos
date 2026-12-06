@@ -48,6 +48,14 @@ def _move(
     if not allow_negative and quantity < 0 and batch_stock.quantity + quantity < 0:
         raise BusinessError(f"'{product.name}' partiyasida yetarli qoldiq yo'q.")
     stock, _ = Stock.objects.select_for_update().get_or_create(product=product)
+    if quantity < 0:
+        from apps.sales.models import OfflineStock
+
+        reserved = OfflineStock.objects.filter(
+            product=product, lease__active=True
+        ).values_list("remaining", flat=True).first()
+        if reserved is not None and stock.quantity + quantity < reserved:
+            raise BusinessError(f"'{product.name}' qoldig‘i oflayn kassa uchun band.")
     batch_stock.quantity = r3(batch_stock.quantity + quantity)
     batch_stock.save(update_fields=["quantity", "updated_at"])
     stock.quantity = r3(stock.quantity + quantity)
