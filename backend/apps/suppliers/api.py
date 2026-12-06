@@ -150,9 +150,18 @@ class SupplierReturnSerializer(serializers.ModelSerializer):
             return attrs
         if not items:
             raise serializers.ValidationError({"items": "Kamida bitta qator kerak."})
+        supplier = attrs.get("supplier", getattr(self.instance, "supplier", None))
+        purchase = attrs["purchase"] if "purchase" in attrs else getattr(self.instance, "purchase", None)
+        if purchase is not None and purchase.supplier_id != supplier.id:
+            raise serializers.ValidationError({"purchase": "Kirim bu ta'minotchiga tegishli emas."})
         for i in items:
-            if i["batch"].product_id != i["product"].id:
-                raise serializers.ValidationError("Partiya tanlangan tovarga tegishli emas.")
+            try:
+                services.check_return_batch(
+                    i["batch"], product_id=i["product"].id, supplier_id=supplier.id,
+                    purchase_id=purchase.id if purchase else None,
+                )
+            except BusinessError as e:
+                raise serializers.ValidationError({"items": str(e.detail)})
         return attrs
 
     def _rows(self, sr, items):

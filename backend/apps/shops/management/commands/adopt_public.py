@@ -56,6 +56,8 @@ class Command(BaseCommand):
                 users = list(User.objects.values_list("id", "username"))
                 if not any(u == o["owner_username"] for _, u in users):
                     raise CommandError(f"'{o['owner_username']}' foydalanuvchisi topilmadi.")
+                # Django admin endi faqat platforma uchun: do'kon foydalanuvchilariga staff kerak emas
+                User.objects.filter(is_staff=True).update(is_staff=False)
             shop = Shop.objects.create(code=code, name=store_name, schema_name=schema, owner_username=o["owner_username"])
             for uid, username in users:
                 ShopAccount.objects.create(shop=shop, user_id=uid, username=username)

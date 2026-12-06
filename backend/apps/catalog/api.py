@@ -24,6 +24,12 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = ["id", "name", "parent", "parent_name", "is_active", "products_count"]
 
+    def validate_parent(self, parent):
+        # Sikl (A→B→A yoki o'ziga o'zi ota) kategoriya zanjirini aylanadigan kodni cheksiz aylantiradi
+        if parent is not None and self.instance is not None and parent.id in self.instance.descendant_ids():
+            raise serializers.ValidationError("Kategoriya o'ziga yoki o'zining ichki kategoriyasiga bog'lanmaydi.")
+        return parent
+
 
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:

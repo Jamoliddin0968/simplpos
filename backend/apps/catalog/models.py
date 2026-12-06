@@ -19,10 +19,20 @@ class Category(TimeStampedModel):
         return self.name
 
     def descendant_ids(self) -> list[int]:
-        ids, frontier = [self.id], [self.id]
+        ids, seen, frontier = [self.id], {self.id}, [self.id]
         while frontier:
-            frontier = list(Category.objects.filter(parent_id__in=frontier).values_list("id", flat=True))
+            children = Category.objects.filter(parent_id__in=frontier).values_list("id", flat=True)
+            frontier = [c for c in children if c not in seen]  # bazada sikl bo'lsa ham to'xtaydi
+            seen.update(frontier)
             ids.extend(frontier)
+        return ids
+
+    def ancestor_ids(self) -> set[int]:
+        """O'zi va barcha ota kategoriyalari (sikl bo'lsa ham to'xtaydi)."""
+        ids, cat = set(), self
+        while cat is not None and cat.id not in ids:
+            ids.add(cat.id)
+            cat = cat.parent
         return ids
 
 

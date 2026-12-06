@@ -29,8 +29,10 @@ class ShopMiddleware:
         try:
             activate(PUBLIC)
             code = request.headers.get("X-Shop", "").strip().lower()
-            if is_shopless(request.path):
-                code = ""  # bu manzillar platforma darajasida (login do'konni o'zi aniqlaydi)
+            if is_shopless(request.path) or not request.path.startswith("/api/v1/"):
+                # Login, demo so'rovlar, yangilanishlar va /admin/ (platforma paneli) doim public'da:
+                # aks holda do'kon xodimi X-Shop bilan platforma paneliga kira olardi.
+                code = ""
             if code:
                 shop = Shop.objects.filter(code=code).first()
                 if shop is None:

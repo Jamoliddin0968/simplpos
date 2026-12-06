@@ -2,13 +2,13 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.exceptions import BusinessError
 from apps.core.utils import audit
+from apps.users.permissions import AUTHENTICATED
 
 from .models import CashOperation, CashRegister, Expense, ExpenseCategory, PaymentMethod, Shift
 from .services import cash_operation, change_cashier, close_shift, current_shift, lock_open_shift, open_shift, shift_report
@@ -115,7 +115,8 @@ class PaymentMethodViewSet(viewsets.ModelViewSet):
     queryset = PaymentMethod.objects.all()
     serializer_class = PaymentMethodSerializer
     pagination_class = None
-    required_perms = {"write": "cashbox.manage"}
+    # O'qish har bir xodimga kerak (kassa va to'lov oynasi)
+    required_perms = {"read": AUTHENTICATED, "write": "cashbox.manage"}
 
 
     @transaction.atomic

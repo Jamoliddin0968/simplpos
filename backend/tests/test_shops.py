@@ -149,3 +149,18 @@ def test_platform_endpoints_work_without_shop(multi):
     )
     assert r.status_code == 201
     assert APIClient().get("/api/v1/updates/windows-x64.json").status_code != 401
+
+
+def test_shop_header_is_ignored_by_platform_admin(multi):
+    """/admin/ — platforma paneli: X-Shop sarlavhasi bilan do'kon xodimi unga kira olmaydi."""
+    from django.test import Client
+
+    from apps.users.models import User
+
+    with use_schema("shop_alfa"):
+        User.objects.create_user("alfa_staff", password="staff12345", is_staff=True, is_superuser=True)
+    r = Client().post(
+        "/admin/login/?next=/admin/", {"username": "alfa_staff", "password": "staff12345"}, HTTP_X_SHOP="alfa",
+    )
+    # 302 bo'lsa — kirdi. 200 — forma qayta ko'rsatildi: login public sxemada qidirildi va topilmadi
+    assert r.status_code == 200

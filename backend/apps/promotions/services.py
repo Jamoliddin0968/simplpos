@@ -23,11 +23,7 @@ def active_promotions():
 
 
 def _category_chain(product) -> set[int]:
-    ids, cat = set(), product.category
-    while cat is not None:
-        ids.add(cat.id)
-        cat = cat.parent
-    return ids
+    return product.category.ancestor_ids() if product.category_id else set()
 
 
 def _applies(promo: Promotion, product, cats: set[int]) -> bool:

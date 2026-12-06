@@ -68,9 +68,10 @@ export function CustomerPaymentsTable({ customerId }: { customerId?: number }) {
             render: (a: CustomerPayment['allocations']) =>
               a.length ? (
                 <Space size={4} wrap>
-                  {a.map((x) => (
-                    <Tag key={x.sale_id}>
-                      <Link to={`/sales/list/${x.sale_id}`}>{x.sale_number}</Link>: {fmtMoney(x.amount)}
+                  {a.map((x, i) => (
+                    <Tag key={x.sale_id ?? `balance-${i}`}>
+                      {x.sale_id ? <Link to={`/sales/list/${x.sale_id}`}>{x.sale_number}</Link> : x.sale_number}:{' '}
+                      {fmtMoney(x.amount)}
                     </Tag>
                   ))}
                 </Space>

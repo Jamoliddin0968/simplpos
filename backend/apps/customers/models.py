@@ -48,9 +48,40 @@ class CustomerPayment(TimeStampedModel):
 
 
 class DebtAllocation(CreatedModel):
-    customer_payment = models.ForeignKey(CustomerPayment, on_delete=models.CASCADE, related_name="allocations")
-    sale = models.ForeignKey("sales.Sale", on_delete=models.PROTECT, related_name="debt_allocations")
+    """Kreditning qarzga FIFO taqsimoti.
+
+    Manba (bittasi): to'lov yoki qarzni kamaytiruvchi tuzatish (manfiy ADJUSTMENT/OPENING_BALANCE).
+    Maqsad (bittasi): nasiya chek yoki qarzni oshiruvchi tuzatish / boshlang'ich qoldiq.
+    Tuzatishlar ham taqsimotda qatnashadi, aks holda boshlang'ich qarzga to'langan pul keyingi nasiya
+    chekni "to'langan" qilib qo'yardi.
+    """
+
+    customer_payment = models.ForeignKey(
+        CustomerPayment, on_delete=models.CASCADE, null=True, blank=True, related_name="allocations"
+    )
+    credit_transaction = models.ForeignKey(
+        "CustomerTransaction", on_delete=models.CASCADE, null=True, blank=True, related_name="credit_allocations"
+    )
+    sale = models.ForeignKey("sales.Sale", on_delete=models.PROTECT, null=True, blank=True, related_name="debt_allocations")
+    debt_transaction = models.ForeignKey(
+        "CustomerTransaction", on_delete=models.PROTECT, null=True, blank=True, related_name="debt_allocations"
+    )
     amount = money()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(customer_payment__isnull=False, credit_transaction__isnull=True)
+                | Q(customer_payment__isnull=True, credit_transaction__isnull=False),
+                name="debt_allocation_one_source",
+            ),
+            models.CheckConstraint(
+                condition=Q(sale__isnull=False, debt_transaction__isnull=True)
+                | Q(sale__isnull=True, debt_transaction__isnull=False),
+                name="debt_allocation_one_target",
+            ),
+            models.CheckConstraint(condition=Q(amount__gt=0), name="debt_allocation_positive"),
+        ]
 
 
 class CustomerTransaction(CreatedModel):

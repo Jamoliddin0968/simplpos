@@ -82,6 +82,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {"default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")}
 DATABASES["default"]["ATOMIC_REQUESTS"] = True
 
+# Throttle va PIN urinishlari hisoblagichi shu keshda. Bir nechta gunicorn worker bo'lsa umumiy kesh kerak
+# (masalan CACHE_URL=filecache:///tmp/pos-cache), aks holda har worker o'zicha sanaydi.
+CACHES = {"default": env.cache("CACHE_URL", default="locmemcache://")}
+
 AUTH_USER_MODEL = "users.User"
 
 AUTH_PASSWORD_VALIDATORS = [

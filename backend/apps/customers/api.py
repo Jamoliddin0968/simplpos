@@ -46,7 +46,15 @@ class CustomerPaymentSerializer(serializers.ModelSerializer):
         read_only_fields = ["number", "received_by", "status"]
 
     def get_allocations(self, obj):
-        return [{"sale_id": a.sale_id, "sale_number": a.sale.number, "amount": str(a.amount)} for a in obj.allocations.all()]
+        # sale_id bo'sh — to'lov chekka emas, boshlang'ich qoldiq yoki tuzatish qarziga taqsimlangan
+        return [
+            {
+                "sale_id": a.sale_id,
+                "sale_number": a.sale.number if a.sale_id else "Boshlang'ich qoldiq / tuzatish",
+                "amount": str(a.amount),
+            }
+            for a in obj.allocations.all()
+        ]
 
 
 class CustomerTransactionSerializer(serializers.ModelSerializer):

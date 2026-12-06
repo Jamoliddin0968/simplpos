@@ -414,7 +414,9 @@ Indeks: (product_id, expiry_date, received_at) — FEFO uchun.
 | batch_id | FK → Batch, null | Muddatli tovar partiya bo'yicha sanaladi |
 | expected_quantity | decimal(12,3) | Snapshot |
 | actual_quantity | decimal(12,3), null | Sanalgan |
-| difference | decimal(12,3), null | Sanash paytida `actual − expected` (taxminiy); yakunlashda `actual − joriy qoldiq` |
+| counted_expected_quantity | decimal(12,3), null | Sanalgan paytdagi hisob qoldig'i (tovar bloklangan holda olinadi) |
+| counted_movement_id | bigint, null | Sanalgan paytdagi oxirgi `StockMovement.id` — keyingi harakatlar chegarasi |
+| difference | decimal(12,3), null | `actual − counted_expected_quantity`; yakunlashda boshqa inventarizatsiya tuzatishlari ayiriladi |
 
 Unikal: (inventory_id, product_id, batch_id) — partiyasiz qatorlar uchun (inventory_id, product_id).
 | cost_price | decimal(14,2) | |
@@ -718,13 +720,17 @@ Cheklov: bitta `marking_code` faqat bitta faol (qaytarilmagan) sotuvda bo'ladi.
 | status | enum: `active`, `cancelled` | |
 | note | string(255), null | |
 
-**DebtAllocation** — to'lovning cheklarga FIFO taqsimoti
+**DebtAllocation** — kreditning qarzlarga FIFO taqsimoti
 
 | Maydon | Turi | Izoh |
 |---|---|---|
-| customer_payment_id | FK → CustomerPayment | |
-| sale_id | FK → Sale | |
+| customer_payment_id | FK → CustomerPayment, null | Manba: to'lov |
+| credit_transaction_id | FK → CustomerTransaction, null | Manba: qarzni kamaytiruvchi tuzatish (manfiy `adjustment`/`opening_balance`) |
+| sale_id | FK → Sale, null | Maqsad: nasiya chek |
+| debt_transaction_id | FK → CustomerTransaction, null | Maqsad: qarzni oshiruvchi tuzatish yoki boshlang'ich qoldiq |
 | amount | decimal(14,2), > 0 | |
+
+Manba ham, maqsad ham aynan bittadan bo'ladi (CHECK). Tuzatish darhol to'lanadigan qarz hisoblanadi (muddati = yozilgan sana), muddatsiz nasiya cheklar oxirida yopiladi. Shunday qilib boshlang'ich qarzga to'langan pul keyingi nasiya chekni "to'langan" qilib qo'ymaydi, manfiy tuzatish esa ochiq cheklarni yopadi.
 
 > Agar to'lov barcha qarzdan ko'p bo'lsa, ortiqchasi avans bo'lib qoladi (`debt_balance` manfiy bo'ladi). Keyingi nasiya avval shu avansdan yopiladi.
 
@@ -877,7 +883,7 @@ Cheklov: bitta `marking_code` faqat bitta faol (qaytarilmagan) sotuvda bo'ladi.
 **6.6. Ta'minotchiga qaytarish** — tovar tanlangan partiyadan ayriladi (`StockMovement(supplier_return, −)`) va `SupplierTransaction(return, −)` yoziladi.
 
 **6.7. Inventarizatsiya** — `counting` holatiga o'tishda `expected_quantity` snapshot olinadi. Yakunlashda har bir farq uchun quyidagilar bajariladi: kamomad FEFO bo'yicha partiyalardan ayriladi, ortiqcha esa `Batch(source=inventory_surplus, cost=last_cost_price)` sifatida qo'shiladi. Ikkala holatda ham `StockMovement(inventory)` yoziladi.
-> Yakunlashda farq joriy qoldiqdan hisoblanadi (`actual − joriy qoldiq`, tovar bloklangan holda). Shuning uchun sanash paytidagi savdo/kirimlar ham, bir vaqtda ochilgan boshqa inventarizatsiyaning tuzatishlari ham hisobga olinadi va qoldiq ikki marta tuzatilmaydi.
+> Farq sanalgan paytdagi qoldiqdan olinadi: `actual − counted_expected_quantity − (counted_movement_id dan keyingi boshqa inventarizatsiya tuzatishlari)`. Sanagandan keyingi savdo/kirim javonda ham, hisobda ham bor, shuning uchun farqqa kirmaydi. Bir vaqtda ochilgan boshqa inventarizatsiyaning tuzatishi ayiriladi, qoldiq ikki marta tuzatilmaydi. Sanash chegarasi yozilmagan eski qatorlar faqat boshlanganidan beri harakat bo'lmasa yakunlanadi, aks holda qayta saqlash so'raladi.
 
 **6.8. Hisobdan chiqarish** — `approved` holatiga o'tganda partiyadan ayriladi (`StockMovement(write_off, −)`).
 

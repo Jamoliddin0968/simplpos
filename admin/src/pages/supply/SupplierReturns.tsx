@@ -17,6 +17,9 @@ import { BatchSelect } from '../stock/BatchSelect'
 function ItemsEditor() {
   const form = Form.useFormInstance()
   const items = Form.useWatch('items', form) as any[] | undefined
+  // Faqat shu ta'minotchi (va tanlangan kirim) partiyalari qaytariladi
+  const supplier = Form.useWatch('supplier', form) as number | undefined
+  const purchase = Form.useWatch('purchase', form) as number | null | undefined
   return (
     <Form.List name="items">
       {(fields, { add, remove }) => (
@@ -47,7 +50,12 @@ function ItemsEditor() {
                 title: 'Partiya',
                 render: (_, f) => (
                   <Form.Item name={[f.name, 'batch']} rules={[{ required: true, message: 'Partiya' }]}>
-                    <BatchSelect productId={items?.[f.name]?.product} style={{ width: 280 }} />
+                    <BatchSelect
+                      productId={items?.[f.name]?.product}
+                      supplierId={supplier}
+                      purchaseId={purchase || undefined}
+                      style={{ width: 280 }}
+                    />
                   </Form.Item>
                 ),
               },

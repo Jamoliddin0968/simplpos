@@ -315,7 +315,8 @@ export interface CustomerPayment {
   received_by_name: string
   status: 'active' | 'cancelled'
   note: string
-  allocations: { sale_id: ID; sale_number: string; amount: Dec }[]
+  /** sale_id null — boshlang'ich qoldiq yoki tuzatish qarziga taqsimlangan */
+  allocations: { sale_id: ID | null; sale_number: string; amount: Dec }[]
 }
 
 export interface SaleListItem {

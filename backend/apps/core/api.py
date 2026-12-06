@@ -147,14 +147,11 @@ def _profit_rows(date_from, date_to, key, label):
 
 
 class ReportView(APIView):
-    perm = None
+    perm: str  # har bir hisobot o'z ruxsat kodini beradi
 
-    def initial(self, request, *args, **kwargs):
-        super().initial(request, *args, **kwargs)
-        if self.perm and not request.user.has_code(self.perm):
-            from rest_framework.exceptions import PermissionDenied
-
-            raise PermissionDenied("Bu hisobot uchun ruxsatingiz yo'q.")
+    @property
+    def required_perms(self):
+        return {"*": self.perm}
 
 
 class DashboardView(ReportView):

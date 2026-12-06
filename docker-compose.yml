@@ -30,6 +30,8 @@ services:
       CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
       CORS_ALLOWED_ORIGINS: https://${DOMAIN}
       MULTI_SHOP: "True"
+      # gunicorn worker'lari login throttle va PIN urinishlarini umumiy hisoblashi uchun
+      CACHE_URL: filecache:///tmp/pos-cache
     volumes:
       - static:/app/staticfiles
 

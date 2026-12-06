@@ -126,19 +126,34 @@ def cancel_supplier_payment(payment: SupplierPayment, user, reason="") -> Suppli
     return payment
 
 
+def check_return_batch(batch: Batch, *, product_id, supplier_id, purchase_id=None) -> None:
+    """Ta'minotchiga faqat undan kirim qilingan partiya qaytariladi (boshqa ta'minotchi, inventarizatsiya
+    ortiqchasi yoki kirimsiz sotuv partiyasi qaytarilsa, ta'minotchi qarzi asossiz kamayadi)."""
+    if batch.product_id != product_id:
+        raise BusinessError("Partiya tanlangan tovarga tegishli emas.")
+    purchase_item = batch.purchase_item if batch.source == Batch.Source.PURCHASE else None
+    if purchase_item is None or purchase_item.purchase.supplier_id != supplier_id:
+        raise BusinessError(f"#{batch.id} partiya bu ta'minotchidan kirim qilinmagan.")
+    if purchase_id is not None and purchase_item.purchase_id != purchase_id:
+        raise BusinessError(f"#{batch.id} partiya tanlangan kirimga tegishli emas.")
+
+
 @transaction.atomic
 def complete_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
     sr = SupplierReturn.objects.select_for_update().get(pk=sr.pk)
     if sr.status != SupplierReturn.Status.DRAFT:
         raise BusinessError("Faqat qoralama yakunlanadi.")
-    items = list(sr.items.select_related("batch"))
+    items = list(sr.items.select_related("batch__purchase_item__purchase"))
     if not items:
         raise BusinessError("Hujjatda qator yo'q.")
+    if sr.purchase_id is not None:
+        purchase = Purchase.objects.get(pk=sr.purchase_id)
+        if purchase.supplier_id != sr.supplier_id or purchase.status != Purchase.Status.RECEIVED:
+            raise BusinessError("Kirim bu ta'minotchiga tegishli emas yoki qabul qilinmagan.")
     products = lock_products([i.product_id for i in items])
     total = ZERO
     for item in items:
-        if item.batch.product_id != item.product_id:
-            raise BusinessError("Partiya boshqa tovarga tegishli.")
+        check_return_batch(item.batch, product_id=item.product_id, supplier_id=sr.supplier_id, purchase_id=sr.purchase_id)
         batch = Batch.objects.select_for_update().get(pk=item.batch_id)
         item.cost_price = batch.cost_price
         item.total = r2(item.base_quantity * batch.cost_price)

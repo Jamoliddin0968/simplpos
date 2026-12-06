@@ -1,9 +1,11 @@
 """Mijoz: hisob jurnali, qarz to'lovi va FIFO taqsimot."""
 
+from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, Sum
+from django.utils import timezone
 
 from apps.cashbox.services import lock_open_shift
 from apps.core.exceptions import BusinessError
@@ -34,39 +36,75 @@ def lock_customer(customer_id) -> Customer:
     return Customer.objects.select_for_update().get(pk=customer_id)
 
 
-def allocate_fifo(customer: Customer):
-    """To'lovlarning taqsimlanmagan qismini eng eski ochiq nasiya cheklariga taqsimlaydi."""
-    from apps.sales.models import SALE_ACTIVE_STATUSES, Sale
+# Chek bilan bog'lanmagan, qo'lda kiritiladigan balans yozuvlari (FIFO taqsimotida qatnashadi)
+BALANCE_TYPES = (CustomerTransaction.Type.ADJUSTMENT, CustomerTransaction.Type.OPENING_BALANCE)
 
+
+def _credits(customer: Customer) -> list[tuple[str, object, Decimal]]:
+    """Taqsimlanmagan kreditlar, eng eskisidan: to'lovlar va qarzni kamaytiruvchi tuzatishlar."""
     payments = (
         CustomerPayment.objects.filter(customer=customer, status=CustomerPayment.Status.ACTIVE)
         .annotate(allocated=Sum("allocations__amount"))
-        .order_by("created_at", "id")
     )
-    open_payments = [(p, r2(p.amount - D(p.allocated))) for p in payments]
-    open_payments = [(p, rest) for p, rest in open_payments if rest > 0]
-    if not open_payments:
+    adjustments = (
+        CustomerTransaction.objects.filter(customer=customer, type__in=BALANCE_TYPES, amount__lt=0)
+        .annotate(allocated=Sum("credit_allocations__amount"))
+    )
+    rows = [("payment", p, r2(p.amount - D(p.allocated))) for p in payments]
+    rows += [("transaction", t, r2(-t.amount - D(t.allocated))) for t in adjustments]
+    rows = [r for r in rows if r[2] > 0]
+    rows.sort(key=lambda r: (r[1].created_at, r[1].id))
+    return rows
+
+
+def _debts(customer: Customer) -> list[tuple[str, object, Decimal]]:
+    """Ochiq qarzlar to'lash tartibida: muddati yaqinroq birinchi (tuzatish darhol to'lanadigan hisoblanadi),
+    muddatsiz nasiya cheklar oxirida."""
+    from apps.sales.models import SALE_ACTIVE_STATUSES, Sale
+
+    sales = Sale.objects.select_for_update().filter(
+        customer=customer, status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount")
+    )
+    adjustments = (
+        CustomerTransaction.objects.filter(customer=customer, type__in=BALANCE_TYPES, amount__gt=0)
+        .annotate(allocated=Sum("debt_allocations__amount"))
+    )
+    rows = [("sale", s, r2(s.debt_amount - s.debt_paid_amount), s.debt_due_date) for s in sales]
+    rows += [("transaction", t, r2(t.amount - D(t.allocated)), timezone.localdate(t.created_at)) for t in adjustments]
+    rows = [r for r in rows if r[2] > 0]
+    rows.sort(key=lambda r: (r[3] is None, r[3] or date.min, r[1].created_at, r[1].id))
+    return [r[:3] for r in rows]
+
+
+def allocate_fifo(customer: Customer):
+    """Taqsimlanmagan kreditlarni (to'lov, qarzni kamaytiruvchi tuzatish) eng eski ochiq qarzlarga taqsimlaydi.
+    Customer bloklangan bo'lishi kerak."""
+    credits = _credits(customer)
+    if not credits:
         return
-    sales = (
-        Sale.objects.select_for_update()
-        .filter(customer=customer, status__in=SALE_ACTIVE_STATUSES, debt_amount__gt=F("debt_paid_amount"))
-        .order_by(F("debt_due_date").asc(nulls_last=True), "created_at", "id")
-    )
-    pi = 0
-    for sale in sales:
-        need = sale.debt_amount - sale.debt_paid_amount
-        while need > 0 and pi < len(open_payments):
-            payment, rest = open_payments[pi]
+    ci = 0
+    for kind, debt, need in _debts(customer):
+        paid = ZERO
+        while need > 0 and ci < len(credits):
+            source_kind, source, rest = credits[ci]
             part = min(need, rest)
-            DebtAllocation.objects.create(customer_payment=payment, sale=sale, amount=part)
-            sale.debt_paid_amount += part
+            DebtAllocation.objects.create(
+                customer_payment=source if source_kind == "payment" else None,
+                credit_transaction=source if source_kind == "transaction" else None,
+                sale=debt if kind == "sale" else None,
+                debt_transaction=debt if kind == "transaction" else None,
+                amount=part,
+            )
+            paid += part
             need -= part
             rest -= part
-            open_payments[pi] = (payment, rest)
+            credits[ci] = (source_kind, source, rest)
             if rest <= 0:
-                pi += 1
-        sale.save(update_fields=["debt_paid_amount", "updated_at"])
-        if pi >= len(open_payments):
+                ci += 1
+        if kind == "sale" and paid:
+            debt.debt_paid_amount += paid
+            debt.save(update_fields=["debt_paid_amount", "updated_at"])
+        if ci >= len(credits):
             break
 
 
@@ -101,9 +139,9 @@ def cancel_payment(payment: CustomerPayment, *, user, reason="") -> CustomerPaym
         raise BusinessError("To'lov allaqachon bekor qilingan.")
     customer = lock_customer(payment.customer_id)
     for alloc in payment.allocations.select_related("sale"):
-        sale = alloc.sale
-        sale.debt_paid_amount -= alloc.amount
-        sale.save(update_fields=["debt_paid_amount", "updated_at"])
+        if alloc.sale is not None:  # tuzatishga taqsimlangan qism uchun hech narsa yangilanmaydi
+            alloc.sale.debt_paid_amount -= alloc.amount
+            alloc.sale.save(update_fields=["debt_paid_amount", "updated_at"])
     payment.allocations.all().delete()
     payment.status = CustomerPayment.Status.CANCELLED
     payment.save(update_fields=["status", "updated_at"])
@@ -117,9 +155,14 @@ def cancel_payment(payment: CustomerPayment, *, user, reason="") -> CustomerPaym
 
 @transaction.atomic
 def adjust_balance(customer: Customer, amount, *, user, note, opening=False):
+    if r2(amount) == 0:
+        raise BusinessError("Tuzatish summasi nol bo'lmasligi kerak.")
     customer = lock_customer(customer.pk)
     ttype = CustomerTransaction.Type.OPENING_BALANCE if opening else CustomerTransaction.Type.ADJUSTMENT
-    return post_transaction(customer, ttype, amount, user=user, note=note)
+    tx = post_transaction(customer, ttype, amount, user=user, note=note)
+    # Musbat tuzatish — ochiq qarz (avans bo'lsa darhol yopiladi); manfiy — eng eski qarzlarni yopadi
+    allocate_fifo(customer)
+    return tx
 
 
 def statement(customer: Customer, date_from=None, date_to=None) -> dict:

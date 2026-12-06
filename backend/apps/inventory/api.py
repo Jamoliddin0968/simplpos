@@ -37,6 +37,9 @@ class BatchSerializer(serializers.ModelSerializer):
 class BatchFilter(df.FilterSet):
     available = df.BooleanFilter(method="filter_available")
     expiring = df.BooleanFilter(method="filter_expiring", label="Muddati yaqin yoki o'tgan")
+    # Ta'minotchiga qaytarish uchun: faqat shu ta'minotchi / kirimdan kelgan partiyalar
+    supplier = df.NumberFilter(field_name="purchase_item__purchase__supplier")
+    purchase = df.NumberFilter(field_name="purchase_item__purchase")
 
     class Meta:
         model = Batch

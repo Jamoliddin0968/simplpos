@@ -46,3 +46,7 @@ Biznes logika `apps/*/services.py` da, API `apps/*/api.py` da. Har bir pul/qoldi
 ## Ruxsatlar
 
 Har bir viewset'da `required_perms` lug'ati bor: `{"read": ..., "write": ..., "<action>": ...}`. Kodlar ro'yxati — `apps/users/permissions_catalog.py`. Superuser hamma narsaga ruxsatga ega.
+
+Sukut bo'yicha yopiq: `required_perms` yozilmagan yoki so'rovga mos kalit topilmagan view 403 qaytaradi. Faqat autentifikatsiya yetarli bo'lgan amal uchun qiymatni `AUTHENTICATED` (`apps.users.permissions`) qiling, masalan `{"read": AUTHENTICATED, "write": "cashbox.manage"}`.
+
+Chegirmani tasdiqlovchi PIN noto'g'ri 5 marta kiritilsa, o'sha tasdiqlovchi 15 daqiqaga bloklanadi. Hisoblagich Django keshida: bir nechta gunicorn worker bo'lsa `CACHE_URL` bilan umumiy kesh bering (docker-compose'da `filecache:///tmp/pos-cache`).

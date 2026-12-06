@@ -1,4 +1,7 @@
+import logging
+
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -19,6 +22,7 @@ from .authentication import ShopTokenRefreshSerializer
 from .models import Permission, Role
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 def require_delegated_role(actor, *, codes, discount_limit):
@@ -207,13 +211,38 @@ class ChangePasswordView(APIView):
         return Response({"ok": True})
 
 
+PIN_MAX_FAILS = 5
+PIN_LOCK_SECONDS = 15 * 60
+
+
+def _pin_fail_key(username: str) -> str:
+    return f"pin-fail:{current_shop_code() or '-'}:{username.strip().lower()}"
+
+
 def resolve_approver(username, pin):
-    """Menejer tasdig'i: username + PIN. Noto'g'ri bo'lsa ValidationError."""
+    """Menejer tasdig'i: username + PIN. Noto'g'ri bo'lsa ValidationError.
+
+    PIN qisqa (4-8 raqam), shuning uchun tasdiqlovchi bo'yicha noto'g'ri urinishlar sanaladi:
+    PIN_MAX_FAILS martadan keyin u PIN_LOCK_SECONDS ga bloklanadi. Hisoblagich keshda — so'rov
+    tranzaksiyasi xato bilan bekor qilinsa ham saqlanib qoladi.
+    """
     if not username:
         return None
+    key = _pin_fail_key(username)
+    if cache.get(key, 0) >= PIN_MAX_FAILS:
+        raise serializers.ValidationError(
+            # "Tasdiqlovchi login yoki PIN" iborasi bo'yicha klientlar tasdiqlovchini tozalaydi
+            {"approver_pin": f"Tasdiqlovchi login yoki PIN ko'p marta noto'g'ri kiritildi. "
+                             f"{PIN_LOCK_SECONDS // 60} daqiqadan keyin qayta urinib ko'ring."}
+        )
     user = User.objects.filter(username=username, is_active=True).first()
     if not user or not user.check_pin(pin or ""):
+        fails = cache.get(key, 0) + 1
+        # Chegaraga yetganda blok muddati shu paytdan boshlanadi
+        cache.set(key, fails, PIN_LOCK_SECONDS)
+        logger.warning("Noto'g'ri tasdiqlash PIN: approver=%s urinish=%s", username, fails)
         raise serializers.ValidationError({"approver_pin": "Tasdiqlovchi login yoki PIN noto'g'ri."})
+    cache.delete(key)
     return user
 
 
