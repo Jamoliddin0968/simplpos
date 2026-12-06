@@ -1,9 +1,13 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { CanceledError, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1').replace(/\/?$/, '/')
 
 const ACCESS = 'pos_admin_access'
 const REFRESH = 'pos_admin_refresh'
+let authVersion = 0
+let refreshing: Promise<string> | null = null
+
+type SessionRequest = InternalAxiosRequestConfig & { _retry?: boolean; _authVersion?: number }
 
 export const tokens = {
   get access() {
@@ -17,6 +21,8 @@ export const tokens = {
     if (refresh) localStorage.setItem(REFRESH, refresh)
   },
   clear() {
+    authVersion += 1
+    refreshing = null
     localStorage.removeItem(ACCESS)
     localStorage.removeItem(REFRESH)
   },
@@ -44,13 +50,15 @@ export const shopKey = (key: string) => `${key}_${shop.code || 'default'}`
 export const api = axios.create({ baseURL: API_URL })
 
 api.interceptors.request.use((cfg) => {
+  const request = cfg as SessionRequest
+  request._authVersion ??= authVersion
+  if (request._authVersion !== authVersion) throw new CanceledError('Session changed')
   const t = tokens.access
   if (t) cfg.headers.Authorization = `Bearer ${t}`
   if (shop.code) cfg.headers['X-Shop'] = shop.code
   return cfg
 })
 
-let refreshing: Promise<string> | null = null
 let onAuthLost: () => void = () => {}
 export function setAuthLostHandler(fn: () => void) {
   onAuthLost = fn
@@ -59,27 +67,34 @@ export function setAuthLostHandler(fn: () => void) {
 const NO_REFRESH = ['auth/login/', 'auth/refresh/']
 
 api.interceptors.response.use(
-  (r) => r,
+  (r) => {
+    if ((r.config as SessionRequest)._authVersion !== authVersion) throw new CanceledError('Session changed')
+    return r
+  },
   async (error: AxiosError) => {
-    const cfg = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+    const cfg = error.config as SessionRequest | undefined
+    if (cfg && cfg._authVersion !== authVersion) return Promise.reject(new CanceledError('Session changed'))
     if (error.response?.status === 401 && cfg && !NO_REFRESH.some((u) => cfg.url?.startsWith(u))) {
       const refresh = tokens.refresh
       if (refresh && !cfg._retry) {
         cfg._retry = true
+        const version = authVersion
         try {
           refreshing ??= axios
             .post(`${API_URL}auth/refresh/`, { refresh }, { headers: shop.code ? { 'X-Shop': shop.code } : {} })
             .then((r) => {
+              if (version !== authVersion) throw new CanceledError('Session changed')
               tokens.set(r.data.access, r.data.refresh)
               return r.data.access as string
             })
             .finally(() => {
-              refreshing = null
+              if (version === authVersion) refreshing = null
             })
           const access = await refreshing
           cfg.headers.Authorization = `Bearer ${access}`
           return api(cfg)
         } catch {
+          if (version !== authVersion) return Promise.reject(new CanceledError('Session changed'))
           // refresh ham ishlamadi — pastda login sahifasiga qaytaramiz
         }
       }

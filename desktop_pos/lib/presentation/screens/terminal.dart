@@ -172,21 +172,23 @@ class _TerminalState extends ConsumerState<Terminal> {
 
   Future<void> pay() => wrap(() async {
     if (cart.lines.isEmpty) return;
-    for (final line in cart.lines) {
-      if (line.needsMarks) {
-        await mark(line);
+    if (!(android && cart.pendingPayment.isNotEmpty)) {
+      for (final line in cart.lines) {
+        if (line.needsMarks) {
+          await mark(line);
+          return;
+        }
+      }
+      if (cart.needsApproval) {
+        await approve();
         return;
       }
+      if (cart.error != null) {
+        toast(context, cart.error!);
+        return;
+      }
+      if (cart.quote == null || cart.quoting) return;
     }
-    if (cart.needsApproval) {
-      await approve();
-      return;
-    }
-    if (cart.error != null) {
-      toast(context, cart.error!);
-      return;
-    }
-    if (cart.quote == null || cart.quoting) return;
     final sale = await takePayment(context, s, cart);
     if (sale != null && mounted) {
       selected = null;
@@ -246,8 +248,8 @@ class _TerminalState extends ConsumerState<Terminal> {
         !mounted) {
       return;
     }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
+    final sessionExpired = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => OfflineScreen(
           session: s.api,
           cashier: s.user!['id'] as int,
@@ -255,6 +257,7 @@ class _TerminalState extends ConsumerState<Terminal> {
         ),
       ),
     );
+    if (sessionExpired == true) (widget.onSignOut ?? s.signOut)();
   });
 
   Widget _mobile() {
@@ -405,7 +408,9 @@ class _TerminalState extends ConsumerState<Terminal> {
                         cart.needsApproval
                             ? 'Chegirmani tasdiqlash'
                             : pending
-                            ? 'Sotuvni qayta yuborish'
+                            ? cart.salePending
+                                  ? 'Sotuvni qayta yuborish'
+                                  : 'Terminal to‘lovini davom ettirish'
                             : "To‘lash · ${money(decimal(cart.total))} so‘m",
                       ),
                     ),
@@ -572,7 +577,7 @@ class _TerminalState extends ConsumerState<Terminal> {
             if (s.can('shift.close'))
               action(
                 'Smenani yopish',
-                busy
+                busy || cart.pendingPayment.isNotEmpty
                     ? null
                     : _menuAction(
                         afterClose,

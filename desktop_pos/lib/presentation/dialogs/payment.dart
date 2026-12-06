@@ -35,7 +35,10 @@ class _PaymentState extends State<_Payment> {
   DateTime? due;
   bool busy = false;
   bool terminalConfirmed = false;
-  bool get retrying => android && cart.pendingPayment.isNotEmpty;
+  bool missingPaymentMethod = false;
+  bool get retrying => android && cart.salePending;
+  bool get terminalHeld => android && cart.terminalPayment.isNotEmpty;
+  bool get editingLocked => retrying || terminalHeld;
   bool get android => defaultTargetPlatform == TargetPlatform.android;
   int get terminalTotal => others
       .where((method) => method['type'] == 'card')
@@ -50,6 +53,9 @@ class _PaymentState extends State<_Payment> {
   int get debt => max(0, cart.total - otherTotal - cashAmount);
 
   String? get validation {
+    if (missingPaymentMethod) {
+      return 'Saqlangan to‘lov usuli hozir faol emas. Menejer bilan tekshiring.';
+    }
     if (minor(given.text) < 0 || amounts.values.any((c) => minor(c.text) < 0)) {
       return 'To‘lov summasi manfiy bo‘lmasligi kerak.';
     }
@@ -61,7 +67,8 @@ class _PaymentState extends State<_Payment> {
       return 'Nasiya berishga ruxsatingiz yo‘q.';
     }
     for (final method in others) {
-      if (method['requires_reference'] == true &&
+      if ((!android || terminalHeld || retrying) &&
+          method['requires_reference'] == true &&
           minor(amounts[method['id']]!.text) > 0 &&
           refs[method['id']]!.text.trim().isEmpty) {
         return '${method['name']} uchun tranzaksiya raqami kerak.';
@@ -84,7 +91,7 @@ class _PaymentState extends State<_Payment> {
     }
     final days = number(cart.customer?['default_debt_days']).toInt();
     if (days > 0) due = DateTime.now().add(Duration(days: days));
-    if (retrying) {
+    if (android && cart.pendingPayment.isNotEmpty) {
       final saved = cart.pendingPayment;
       given.text = '0';
       for (final payment in rows(saved['payments'])) {
@@ -92,12 +99,13 @@ class _PaymentState extends State<_Payment> {
         if (cash?['id'] == id) {
           given.text = '${payment['received_amount'] ?? payment['amount']}';
         } else {
+          if (!amounts.containsKey(id)) missingPaymentMethod = true;
           amounts[id]?.text = '${payment['amount']}';
           refs[id]?.text = '${payment['transaction_ref'] ?? ''}';
         }
       }
       due = DateTime.tryParse('${saved['due'] ?? ''}');
-      terminalConfirmed = true;
+      terminalConfirmed = retrying || saved['confirmed'] == true;
     }
   }
 
@@ -118,6 +126,65 @@ class _PaymentState extends State<_Payment> {
     }
   });
 
+  List<Json> get payments => <Json>[
+    for (final m in others)
+      if (minor(amounts[m['id']]!.text) > 0)
+        {
+          'payment_method_id': m['id'],
+          'amount': decimal(minor(amounts[m['id']]!.text)),
+          'transaction_ref': refs[m['id']]!.text.trim(),
+        },
+    if (cash != null && cashAmount > 0)
+      {
+        'payment_method_id': cash!['id'],
+        'amount': decimal(cashAmount),
+        'received_amount': decimal(minor(given.text)),
+      },
+  ];
+
+  String? get dueDate => debt > 0 && due != null ? isoDate(due!) : null;
+
+  Future<void> holdTerminal({bool confirmed = false}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await cart.holdTerminal(payments, dueDate, confirmed: confirmed);
+      if (mounted) setState(() => terminalConfirmed = confirmed);
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> cancelTerminal() async {
+    if (!await confirm(
+          context,
+          'Terminalda pul yechilmagan yoki qaytarilganini tekshirdingizmi?',
+          'Tekshirdim',
+        ) ||
+        !mounted) {
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await cart.cancelTerminal();
+      if (mounted) {
+        setState(() {
+          terminalConfirmed = false;
+          missingPaymentMethod = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> submit() async {
     if (busy ||
         validation != null ||
@@ -128,26 +195,8 @@ class _PaymentState extends State<_Payment> {
       busy = true;
       error = null;
     });
-    final payments = <Json>[
-      for (final m in others)
-        if (minor(amounts[m['id']]!.text) > 0)
-          {
-            'payment_method_id': m['id'],
-            'amount': decimal(minor(amounts[m['id']]!.text)),
-            'transaction_ref': refs[m['id']]!.text.trim(),
-          },
-      if (cash != null && cashAmount > 0)
-        {
-          'payment_method_id': cash!['id'],
-          'amount': decimal(cashAmount),
-          'received_amount': decimal(minor(given.text)),
-        },
-    ];
     try {
-      final result = await cart.sell(
-        payments,
-        debt > 0 && due != null ? isoDate(due!) : null,
-      );
+      final result = await cart.sell(payments, dueDate);
       if (!mounted) return;
       setState(() => busy = false);
       Navigator.pop(context, result);
@@ -171,7 +220,7 @@ class _PaymentState extends State<_Payment> {
       hint: '0',
       autofocus: autofocus && !android,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      enabled: !busy && !retrying,
+      enabled: !busy && !editingLocked,
       change: (_) => setState(() => terminalConfirmed = false),
       submit: (_) => submit(),
     );
@@ -227,31 +276,47 @@ class _PaymentState extends State<_Payment> {
                   if (cash != null)
                     action(
                       'Hammasi naqd',
-                      busy || retrying
+                      busy || editingLocked
                           ? null
                           : () => setOnly(cash!['id'] as int),
                     ),
                   for (final m in others)
                     action(
                       'Hammasi ${m['name']}',
-                      busy || retrying ? null : () => setOnly(m['id'] as int),
+                      busy || editingLocked
+                          ? null
+                          : () => setOnly(m['id'] as int),
                     ),
                 ],
               ),
-              if (android && terminalTotal > 0)
+              if (android && terminalTotal > 0 && !terminalHeld && !retrying)
+                action(
+                  'Terminal to‘lovini boshlash',
+                  busy || validation != null ? null : () => holdTerminal(),
+                  primary: true,
+                ),
+              if (terminalHeld && !retrying)
+                alert(
+                  'Avval terminaldagi to‘lov holatini tekshiring. Tasdiqlangan to‘lovni takrorlamang.',
+                ),
+              if (android && terminalTotal > 0 && (terminalHeld || retrying))
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: terminalConfirmed,
                   onChanged: busy || retrying
                       ? null
-                      : (value) =>
-                            setState(() => terminalConfirmed = value ?? false),
+                      : (value) => holdTerminal(confirmed: value ?? false),
                   title: Text(
                     'Terminalda ${money(decimal(terminalTotal))} so‘m to‘landi',
                   ),
                   subtitle: const Text(
                     'Bank terminali tasdiqlagandan keyin belgilang.',
                   ),
+                ),
+              if (terminalHeld && !retrying)
+                action(
+                  'Terminal to‘lovini bekor qilish',
+                  busy ? null : cancelTerminal,
                 ),
               const Divider(height: 24),
               if (cash != null)
@@ -269,7 +334,7 @@ class _PaymentState extends State<_Payment> {
                   'Nasiya muddati',
                   action(
                     due == null ? 'Sanani tanlang' : isoDate(due!),
-                    busy || retrying
+                    busy || editingLocked
                         ? null
                         : () async {
                             final today = DateUtils.dateOnly(DateTime.now());
@@ -322,7 +387,7 @@ class _PaymentState extends State<_Payment> {
     final reference = input(
       controller: refs[method['id']]!,
       hint: 'Tranzaksiya raqami',
-      enabled: !busy && !retrying,
+      enabled: !busy && !retrying && !terminalConfirmed,
       change: (_) => setState(() {}),
       submit: (_) => submit(),
     );

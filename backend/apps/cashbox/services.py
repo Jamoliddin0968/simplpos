@@ -103,7 +103,7 @@ def expected_by_method(shift: Shift) -> dict[int, Decimal]:
 def shift_report(shift: Shift) -> dict:
     """X-hisobot (yopilgan smena uchun — Z-hisobot)."""
     from apps.customers.models import CustomerPayment
-    from apps.sales.models import SALE_ACTIVE_STATUSES, Sale, SaleReturn
+    from apps.sales.models import SALE_ACTIVE_STATUSES, OfflineLease, Sale, SaleReturn
 
     sales = Sale.objects.filter(shift=shift)
     done = sales.filter(status__in=SALE_ACTIVE_STATUSES)
@@ -134,6 +134,8 @@ def shift_report(shift: Shift) -> dict:
         "opened_at": shift.opened_at,
         "closed_at": shift.closed_at,
         "opening_cash": shift.opening_cash,
+        "offline_active": OfflineLease.objects.filter(shift=shift, active=True).exists(),
+        "offline_synced_count": sales.filter(offline_lease__isnull=False).count(),
         "sales_count": agg["count"] or 0,
         "cancelled_count": sales.filter(status=Sale.Status.CANCELLED).count(),
         "subtotal": D(agg["subtotal"]),
@@ -153,6 +155,7 @@ def shift_report(shift: Shift) -> dict:
             {
                 "payment_method_id": mid,
                 "payment_method": methods[mid].name if mid in methods else str(mid),
+                "payment_method_type": methods[mid].type if mid in methods else None,
                 "expected": amount,
                 "actual": closings[mid].actual_amount if mid in closings else None,
                 "difference": closings[mid].difference if mid in closings else None,

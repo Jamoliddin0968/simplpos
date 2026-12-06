@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
@@ -59,6 +60,22 @@ Future<void> shiftReport(
     await showReport(context, report);
     return;
   }
+  if (report['offline_active'] == true) {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Oflayn smena faol'),
+        content: const Text(
+          'Smenani yopish uchun oflayn kassada savdolarni sinxronlang '
+          'va oflayn rejimni yakunlang.',
+        ),
+        actions: [action('Tushunarli', () => Navigator.pop(context))],
+      ),
+    );
+    return;
+  }
+  final android = defaultTargetPlatform == TargetPlatform.android;
+  final syncedCount = number(report['offline_synced_count']);
   final actual = <String, String>{};
   var note = '';
   final methods = rows(report['by_method']);
@@ -68,23 +85,28 @@ Future<void> shiftReport(
     width: 690,
     submitLabel: 'Smenani yopish',
     danger: true,
-    content: (_, busy, _) => Column(
+    content: (update, busy, _) => Column(
       children: [
         alert("Har bir to'lov usuli bo'yicha haqiqiy summani kiriting."),
+        if (android && syncedCount > 0)
+          info('Sinxronlangan oflayn savdolar', syncedCount),
         for (final method in methods)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: labeledControl(
-              '${method['payment_method']} · Kutilgan: ${money(method['expected'])}',
-              input(
-                label: 'Haqiqiy summa',
-                enabled: !busy,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                change: (v) => actual['${method['payment_method_id']}'] = v,
-              ),
-            ),
+            child: android
+                ? _mobilePaymentReconciliation(method, actual, busy, update)
+                : labeledControl(
+                    '${method['payment_method']} · Kutilgan: ${money(method['expected'])}',
+                    input(
+                      label: 'Haqiqiy summa',
+                      enabled: !busy,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      change: (v) =>
+                          actual['${method['payment_method_id']}'] = v,
+                    ),
+                  ),
           ),
         const SizedBox(height: 10),
         input(label: 'Izoh', enabled: !busy, change: (v) => note = v),
@@ -92,13 +114,7 @@ Future<void> shiftReport(
     ),
     save: () {
       if (methods.any(
-        (m) =>
-            num.tryParse(
-              (actual['${m['payment_method_id']}'] ?? '')
-                  .replaceAll(' ', '')
-                  .replaceAll(',', '.'),
-            ) ==
-            null,
+        (m) => _parseActual(actual['${m['payment_method_id']}']) == null,
       )) {
         throw const PosError(
           'Har bir to‘lov usuli uchun haqiqiy summani kiriting.',
@@ -115,4 +131,50 @@ Future<void> shiftReport(
     if (context.mounted) await showReport(context, result);
     session.shiftClosed();
   }
+}
+
+num? _parseActual(String? input) {
+  final value = num.tryParse(
+    (input ?? '').replaceAll(' ', '').replaceAll(',', '.'),
+  );
+  return value != null && value.isFinite ? value : null;
+}
+
+Widget _mobilePaymentReconciliation(
+  Json method,
+  Map<String, String> actual,
+  bool busy,
+  VoidCallback update,
+) {
+  final id = '${method['payment_method_id']}';
+  final isCard = method['payment_method_type'] == 'card';
+  final entered = _parseActual(actual[id]);
+  final difference = entered == null
+      ? null
+      : minor(entered) - minor(method['expected']);
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Divider(),
+      Text(
+        '${method['payment_method']}',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      info('Kutilgan summa', '${money(method['expected'])} so‘m'),
+      input(
+        label: isCard ? 'Haqiqiy terminal summasi' : 'Haqiqiy summa',
+        enabled: !busy,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        change: (value) {
+          actual[id] = value;
+          update();
+        },
+      ),
+      info(
+        'Tafovut',
+        difference == null ? null : '${money(decimal(difference))} so‘m',
+        strong: true,
+      ),
+    ],
+  );
 }
