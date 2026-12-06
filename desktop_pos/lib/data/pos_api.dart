@@ -34,6 +34,9 @@ class PosApi {
   late final PosRestClient _rest;
   String? _access;
   String? _refresh;
+  String? _shopCode;
+  String? get shopCode => _shopCode;
+  String get shopScope => _shopCode == null ? '$base' : '$base#$_shopCode';
   Future<Json> scanProduct(String code, Object? customerId) async =>
       map(await get('products/scan/', {'code': code, 'customer': customerId}));
 
@@ -177,6 +180,8 @@ class PosApi {
   }
 
   Future<Json> login(String username, String password) async {
+    _shopCode = null;
+    _dio.options.headers.remove('X-Shop');
     final result = await _call(
       () => _rest.login(LoginRequest(username, password)),
     );
@@ -185,7 +190,13 @@ class PosApi {
     if (_access == null) {
       throw const PosError('Server kirish tokenini qaytarmadi.');
     }
-    return result.user ?? {};
+    final user = result.user ?? <String, dynamic>{};
+    final code = map(user['shop'])['code'];
+    if (code is String && code.isNotEmpty) {
+      _shopCode = code;
+      _dio.options.headers['X-Shop'] = code;
+    }
+    return user;
   }
 
   Future<Object?> get(String path, [Map<String, Object?> query = const {}]) =>

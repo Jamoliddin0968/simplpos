@@ -51,7 +51,7 @@ class Cashier extends ChangeNotifier {
   int get shiftId => shift?['id'] as int? ?? 0;
   bool get active =>
       shift != null && map(shift?['active_cashier'])['id'] == user?['id'];
-  String get _registerKey => 'register:${api.base}:${user?['id']}';
+  String get _registerKey => 'register:${api.shopScope}:${user?['id']}';
 
   Future<void> configure(String url) async {
     final normalized = PosApi.parseBase(url).toString();

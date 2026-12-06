@@ -11,7 +11,7 @@ import 'package:simplpos_cashier/domain/cart_line.dart';
 
 class Checkout extends ChangeNotifier {
   Checkout(this.api, this.prefs, this.shiftId, int userId)
-    : key = 'cart:${api.base}:$shiftId:$userId' {
+    : key = 'cart:${api.shopScope}:$shiftId:$userId' {
     try {
       final data = map(jsonDecode(prefs.getString(key) ?? '{}'));
       lines.addAll(rows(data['lines']).map(CartLine.new));

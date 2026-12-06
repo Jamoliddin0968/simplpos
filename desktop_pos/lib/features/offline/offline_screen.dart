@@ -137,11 +137,12 @@ class _OfflineScreenState extends State<OfflineScreen> {
       builder: (dialog) => _ReconnectDialog(
         onLogin: () async {
           final client = (widget.apiFactory ?? PosApi.new)(
-            source['server'] as String,
+            (source['server'] as String).split('#').first,
           );
           try {
             final user = await client.login(username.trim(), password);
-            if (user['id'] != source['cashier']) {
+            if (user['id'] != source['cashier'] ||
+                client.shopScope != source['server']) {
               throw const PosError('Smenani ochgan kassir bilan kiring.');
             }
             return client;
