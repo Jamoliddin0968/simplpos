@@ -258,6 +258,17 @@ class _OfflineScreenState extends State<OfflineScreen> {
               .contains(query),
     );
     final method = methods.where((row) => row['id'] == methodId).firstOrNull;
+    final pendingTotals = <Object?, int>{};
+    for (final sale in history.where((row) => row['receipt'] == null)) {
+      for (final payment in rows(sale['payments'])) {
+        final id = payment['payment_method_id'];
+        pendingTotals.update(
+          id,
+          (total) => total + minor(payment['amount']),
+          ifAbsent: () => minor(payment['amount']),
+        );
+      }
+    }
     return PopScope(
       canPop: !busy && lease == null,
       child: Scaffold(
@@ -299,7 +310,10 @@ class _OfflineScreenState extends State<OfflineScreen> {
                           if (mounted) setState(() => initialized = true);
                         });
                       } else {
-                        setState(() => busy = true);
+                        setState(() {
+                          busy = true;
+                          error = null;
+                        });
                         await initialize();
                       }
                     },
@@ -309,6 +323,16 @@ class _OfflineScreenState extends State<OfflineScreen> {
                 Text(
                   'Smena #${snapshot['shift_id']} · Yuborilmagan: $pendingCount',
                 ),
+                if (pendingTotals.isNotEmpty) ...[
+                  const Text(
+                    'Shu qurilmadan yuborilishi kutilayotgan to‘lovlar',
+                  ),
+                  for (final entry in pendingTotals.entries)
+                    Text(
+                      '${methods.where((row) => row['id'] == entry.key).firstOrNull?['name'] ?? 'To‘lov usuli #${entry.key}'}: '
+                      '${money(decimal(entry.value))} so‘m',
+                    ),
+                ],
                 Text(
                   'Oflayn sotuv muddati: ${timeText(snapshot['expires_at'])}',
                 ),
