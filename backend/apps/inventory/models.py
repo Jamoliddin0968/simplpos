@@ -9,7 +9,6 @@ class Batch(TimeStampedModel):
     class Source(models.TextChoices):
         PURCHASE = "purchase", "Kirim"
         INVENTORY_SURPLUS = "inventory_surplus", "Inventarizatsiya ortiqchasi"
-        OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
         # Tovar hech qachon kirim qilinmagan holda sotilganda ochiladigan partiya (qoldig'i manfiy bo'ladi)
         NO_RECEIPT = "no_receipt", "Kirimsiz sotuv"
 
@@ -81,8 +80,7 @@ class StockMovement(CreatedModel):
         SUPPLIER_RETURN = "supplier_return", "Ta'minotchiga qaytarildi"
         INVENTORY = "inventory", "Inventarizatsiya"
         WRITE_OFF = "write_off", "Hisobdan chiqarish"
-        OPENING_BALANCE = "opening_balance", "Boshlang'ich qoldiq"
-        # Yangi kirim manfiy partiyani yopadi: yangi partiyadan − , manfiy partiyaga + (umumiy qoldiq o'zgarmaydi)
+        # Manfiy partiya musbat partiya hisobidan yopiladi: musbatdan − , manfiyga + (umumiy qoldiq o'zgarmaydi)
         NEGATIVE_SETTLE = "negative_settle", "Manfiy qoldiq yopildi"
 
     class Status(models.TextChoices):
@@ -150,7 +148,15 @@ class InventoryItem(models.Model):
     difference_amount = money(null=True, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["inventory", "product", "batch"], name="uniq_inventory_line")]
+        # NULL bazada bir-biriga teng emas, shuning uchun partiyasiz qator uchun alohida cheklov kerak
+        constraints = [
+            models.UniqueConstraint(
+                fields=["inventory", "product", "batch"], condition=Q(batch__isnull=False), name="uniq_inventory_line"
+            ),
+            models.UniqueConstraint(
+                fields=["inventory", "product"], condition=Q(batch__isnull=True), name="uniq_inventory_line_no_batch"
+            ),
+        ]
 
 
 class WriteOff(TimeStampedModel):

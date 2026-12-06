@@ -13,7 +13,7 @@ from apps.core.exceptions import BusinessError
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2, r3
 from apps.inventory.models import Batch, StockMovement
-from apps.inventory.services import DocRef, _move, add_batch, lock_products
+from apps.inventory.services import DocRef, add_batch, deduct_from_batch, lock_products
 
 from .models import Purchase, Supplier, SupplierPayment, SupplierReturn, SupplierTransaction
 
@@ -143,7 +143,8 @@ def complete_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
         item.cost_price = batch.cost_price
         item.total = r2(item.base_quantity * batch.cost_price)
         item.save(update_fields=["cost_price", "total"])
-        _move(products[item.product_id], batch, -item.base_quantity, StockMovement.Type.SUPPLIER_RETURN, user, DocRef("supplier_return", sr.id, item.id))
+        deduct_from_batch(products[item.product_id], batch, item.base_quantity, mtype=StockMovement.Type.SUPPLIER_RETURN,
+                          user=user, doc=DocRef("supplier_return", sr.id, item.id))
         total += item.total
     sr.total_amount = r2(total)
     sr.status = SupplierReturn.Status.COMPLETED

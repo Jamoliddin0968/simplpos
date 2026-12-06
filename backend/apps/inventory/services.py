@@ -22,15 +22,15 @@ class DocRef:
     item_id: int | None = None
 
 
+def current_stock(product: Product) -> Decimal:
+    """Tovarning umumiy qoldig'i bazadan (keshsiz)."""
+    return D(Stock.objects.filter(product=product).values_list("quantity", flat=True).first())
+
+
 def lock_products(product_ids) -> dict[int, Product]:
     """Mahsulotlarni id tartibida bloklaydi (deadlock bo'lmasligi uchun)."""
     ids = sorted(set(product_ids))
     return {p.id: p for p in Product.objects.select_for_update().filter(id__in=ids).order_by("id")}
-
-
-def current_stock(product: Product) -> Decimal:
-    """Tovarning umumiy qoldig'i bazadan (keshsiz)."""
-    return D(Stock.objects.filter(product=product).values_list("quantity", flat=True).first())
 
 
 def _move(
@@ -108,31 +108,41 @@ def add_batch(
         received_at=timezone.now(),
     )
     _move(product, batch, quantity, mtype, user, doc)
-    _settle_negative_batches(product, batch, user, doc)
+    settle_negative_batches(product, user=user, doc=doc)
     return batch
 
 
-def _settle_negative_batches(product: Product, new_batch: Batch, user, doc: DocRef) -> None:
-    """Yangi partiya hisobidan avval kirimsiz sotilgan (manfiy) partiyalarni yopadi.
+def settle_negative_batches(product: Product, *, user, doc: DocRef) -> None:
+    """Manfiy (kirimsiz sotilgan) partiyalarni musbat partiyalar hisobidan FEFO tartibida yopadi.
 
-    Umumiy qoldiq o'zgarmaydi — faqat miqdor yangi partiyadan manfiy partiyaga o'tadi.
-    Shunday qilib keyingi FEFO sotuvlari mavjud tovarni to'g'ri ko'radi.
+    Umumiy qoldiq o'zgarmaydi — faqat miqdor musbat partiyadan manfiy partiyaga o'tadi.
+    Shunday qilib bir tovarda manfiy va musbat partiya yonma-yon qolmaydi: partiyalar ro'yxati,
+    muddati yaqin tovarlar va tannarxdagi qiymat bor tovarni oshirib ko'rsatmaydi.
+
+    Qoldiqni oshiradigan har bir hujjat oxirida chaqiriladi (kirim, chekni bekor qilish, qaytarish).
+    Hujjatning barcha qatorlari partiyalarga qaytgandan keyin chaqirilishi kerak — aks holda
+    hali o'z partiyasiga qaytmagan miqdor boshqa partiyaga o'tib ketadi.
     """
-    available = new_batch.remaining_quantity
-    negatives = (
+    negatives = list(
         BatchStock.objects.select_for_update()
         .filter(product=product, quantity__lt=0)
-        .exclude(batch=new_batch)
         .select_related("batch")
         .order_by("batch__received_at", "batch_id")
     )
+    if not negatives:
+        return
+    sources = fefo_batches(product)
     for bs in negatives:
-        if available <= 0:
-            break
-        part = min(-bs.quantity, available)
-        _move(product, new_batch, -part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
-        _move(product, bs.batch, part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
-        available -= part
+        need = -bs.quantity
+        for src in sources:
+            if need <= 0:
+                break
+            part = min(src.remaining_quantity, need)
+            if part <= 0:
+                continue
+            _move(product, src, -part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
+            _move(product, bs.batch, part, StockMovement.Type.NEGATIVE_SETTLE, user, doc)
+            need -= part
 
 
 def _overdraft_batch(product: Product) -> Batch:
@@ -208,9 +218,11 @@ def deduct_fefo(product: Product, quantity, *, mtype: str, user, doc: DocRef) ->
     return taken
 
 
-def deduct_from_batch(batch: Batch, quantity, *, mtype: str, user, doc: DocRef):
-    batch = Batch.objects.select_for_update().get(pk=batch.pk)
-    product = lock_products([batch.product_id])[batch.product_id]
+def deduct_from_batch(product: Product, batch: Batch, quantity, *, mtype: str, user, doc: DocRef):
+    """Aniq partiyadan chiqim (hisobdan chiqarish, ta'minotchiga qaytarish): partiyada bor miqdordan oshmaydi.
+
+    Product oldindan bloklangan bo'lishi kerak (`lock_products`).
+    """
     return _move(product, batch, -r3(quantity), mtype, user, doc)
 
 
@@ -240,7 +252,8 @@ def approve_write_off(write_off: WriteOff, user) -> WriteOff:
         item.cost_price = batch.cost_price
         item.total = r2(item.quantity * batch.cost_price)
         item.save(update_fields=["cost_price", "total"])
-        _move(product, batch, -item.quantity, StockMovement.Type.WRITE_OFF, user, DocRef("write_off", wo.id, item.id))
+        deduct_from_batch(product, batch, item.quantity, mtype=StockMovement.Type.WRITE_OFF, user=user,
+                          doc=DocRef("write_off", wo.id, item.id))
         total += item.total
     wo.status = WriteOff.Status.APPROVED
     wo.approved_by = user
@@ -376,6 +389,7 @@ def complete_inventory(inventory: Inventory, user) -> Inventory:
                 deduct_fefo(product, -diff, mtype=StockMovement.Type.INVENTORY, user=user, doc=doc)
         else:
             surplus += item.difference_amount
+            # Partiya qatorida sanalgan miqdor shu partiyaning haqiqiy qoldig'i — manfiy partiyalar yopilmaydi
             if item.batch_id:
                 _move(product, Batch.objects.select_for_update().get(pk=item.batch_id), diff, StockMovement.Type.INVENTORY, user, doc)
             else:

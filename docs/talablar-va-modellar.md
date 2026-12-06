@@ -90,7 +90,7 @@
 ## 2. Biznes qoidalari
 
 1. **Sotuv faqat ochiq smenada** amalga oshadi. Bitta kassada bir vaqtda faqat bitta ochiq smena va unda bitta faol kassir bo'ladi.
-2. **Qoldiq manfiy bo'lishi mumkin emas.** Sotuv, qaytarish va hisobdan chiqarish faqat partiyada mavjud miqdor doirasida bajariladi.
+2. **Kirimsiz sotish mumkin.** Sotuvda qoldiq yetmasa, yetishmagan qism partiyaga manfiy bo'lib yoziladi (avval ochiq manfiy partiya, bo'lmasa oxirgi partiya, tovar umuman kirim qilinmagan bo'lsa `last_cost_price` bilan yangi `Batch(source=no_receipt)`). Qoldiqni oshiradigan hujjat (kirim, chekni bekor qilish, qaytarish) oxirida manfiy partiyalar musbat partiyalar hisobidan FEFO tartibida yopiladi (`StockMovement(negative_settle)`, umumiy qoldiq o'zgarmaydi). Shuning uchun bir tovarda manfiy va musbat partiya yonma-yon qolmaydi. Hisobdan chiqarish va ta'minotchiga qaytarish esa faqat tanlangan partiyada bor miqdor doirasida bajariladi. Kirimsiz sotuv tannarxi taxminiy bo'lib, keyingi kirim bilan tuzatilmaydi.
 3. **FEFO:** sotuvda partiyalar `expiry_date ASC (null oxirida), received_at ASC` tartibida ayriladi. Bitta chek qatori bir nechta partiyadan olinishi mumkin (`SaleItemBatch`).
 4. **Tannarx partiyadan olinadi.** `SaleItem.cost_amount = Σ (partiyadan olingan miqdor × partiya tannarxi)`. Foyda shu qiymat bo'yicha hisoblanadi.
 5. **Miqdor:** chekda qadoq birligida (`quantity`) saqlanadi, ombor esa asosiy birlikda (`base_quantity = quantity × ratio`) yuritiladi.
@@ -101,7 +101,7 @@
 10. **Yakunlangan chek tahrirlanmaydi.** Uni faqat qaytarish yoki bekor qilish mumkin. Bekor qilish faqat chek sotilgan smena ochiq bo'lsa, chekka qaytarish bo'lmagan bo'lsa va nasiyasiga to'lov taqsimlanmagan bo'lsa ruxsat etiladi.
 11. **Qaytarish:** jami qaytarilgan miqdor sotilgan miqdordan oshmaydi. Summa sotuv narxi va chegirma ulushi bilan proporsional hisoblanadi.
 12. **Nasiya:** `debt_amount > 0` bo'lsa `customer_id` majburiy. Bundan tashqari `customer.debt_balance + debt_amount ≤ debt_limit` bo'lishi kerak (limit `null` bo'lsa cheklov yo'q). Limitdan oshirish uchun `debt.limit_override` ruxsati kerak.
-13. **Keshlangan qiymatlar** (`Product.stock_quantity`, `Batch.remaining_quantity`, `Customer.debt_balance`, `Supplier.debt_balance`, `Sale.debt_paid_amount`) har doim jurnal yozuvi bilan bitta tranzaksiyada yangilanadi. Bir vaqtda ishlash uchun qatorlar bloklanadi (`SELECT ... FOR UPDATE`).
+13. **Keshlangan qiymatlar** (`Stock.quantity`, `BatchStock.quantity`, `Customer.debt_balance`, `Supplier.debt_balance`, `Sale.debt_paid_amount`) har doim jurnal yozuvi bilan bitta tranzaksiyada yangilanadi. Bir vaqtda ishlash uchun qatorlar bloklanadi (`SELECT ... FOR UPDATE`).
 14. **Hujjatlar o'chirilmaydi.** Ular `cancelled` holatiga o'tkaziladi. Ma'lumotnomalar (tovar, mijoz, foydalanuvchi) esa `is_active = false` qilinadi.
 15. **Pul:** `decimal(14,2)`. **Miqdor:** `decimal(12,3)`. **Foiz:** `decimal(5,2)`. `float` ishlatilmaydi.
 16. **Hujjat raqamlari** `DocumentSequence` orqali ketma-ket beriladi (masalan, `S-000123`, `K-000045`).
@@ -277,7 +277,6 @@ Yozuv shakli: `FK → X` tashqi kalitni bildiradi, `null` maydon ixtiyoriyligini
 | ikpu_code | string(20), null | MXIK (IKPU) kodi — fiskal uchun |
 | vat_percent | decimal(5,2), default 0 | QQS foizi |
 | min_stock | decimal(12,3), default 0 | Asosiy birlikda |
-| stock_quantity | decimal(12,3), default 0 | Keshlangan: Σ Batch.remaining_quantity |
 | last_cost_price | decimal(14,2), default 0 | Asosiy birlik uchun oxirgi kirim narxi (ma'lumot uchun) |
 | description | text, null | |
 | is_active | bool | |
@@ -348,16 +347,32 @@ Unique: (package_id, price_type_id, min_quantity).
 | Maydon | Turi | Izoh |
 |---|---|---|
 | product_id | FK → Product | |
-| source | enum: `purchase`, `inventory_surplus`, `opening_balance` | |
+| source | enum: `purchase`, `inventory_surplus`, `no_receipt` | `no_receipt` — kirim qilinmagan tovar sotilganda ochiladi |
 | purchase_item_id | FK → PurchaseItem, null | |
-| batch_number | string(50), null | Ishlab chiqaruvchi partiya raqami |
+| batch_number | string(50) | Berilmasa avtomatik: `P-000001`... |
 | expiry_date | date, null | `track_expiry` bo'lsa majburiy |
 | cost_price | decimal(14,2) | Asosiy birlik tannarxi |
 | initial_quantity | decimal(12,3) | |
-| remaining_quantity | decimal(12,3), ≥ 0 | |
 | received_at | datetime | |
 
-Indeks: (product_id, remaining_quantity > 0, expiry_date, received_at) — FEFO uchun.
+Indeks: (product_id, expiry_date, received_at) — FEFO uchun.
+
+**Stock** — tovarning umumiy qoldig'i (har tovar uchun bitta qator, tovar yaratilganda 0 bilan ochiladi)
+
+| Maydon | Turi | Izoh |
+|---|---|---|
+| product_id | OneToOne → Product | |
+| quantity | decimal(12,3) | Σ `BatchStock.quantity`; manfiy bo'lishi mumkin (kirimsiz sotuv) |
+
+**BatchStock** — partiya qoldig'i (har partiya uchun bitta qator)
+
+| Maydon | Turi | Izoh |
+|---|---|---|
+| batch_id | OneToOne → Batch | |
+| product_id | FK → Product | Tovar bo'yicha tez qidirish uchun |
+| quantity | decimal(12,3) | Faqat kirimsiz sotuvda manfiy bo'ladi |
+
+`Stock` va `BatchStock` faqat `inventory.services._move()` orqali, `StockMovement` bilan bitta tranzaksiyada o'zgaradi.
 
 **StockMovement** — qoldiq jurnali (faqat yoziladi)
 
@@ -365,7 +380,8 @@ Indeks: (product_id, remaining_quantity > 0, expiry_date, received_at) — FEFO 
 |---|---|---|
 | product_id | FK → Product | |
 | batch_id | FK → Batch | |
-| type | enum: `purchase`, `sale`, `sale_cancel`, `sale_return`, `supplier_return`, `inventory`, `write_off`, `opening_balance` | |
+| type | enum: `purchase`, `sale`, `sale_cancel`, `sale_return`, `supplier_return`, `inventory`, `write_off`, `negative_settle` | |
+| status | enum: `done`, `cancelled` | Chek bekor qilinganda asl `sale` harakatlari `cancelled` bo'ladi |
 | quantity | decimal(12,3) | Asosiy birlikda: musbat bo'lsa kirim, manfiy bo'lsa chiqim |
 | balance_after | decimal(12,3) | Harakatdan keyin tovarning umumiy qoldig'i |
 | cost_price | decimal(14,2) | Partiya tannarxi |
@@ -398,7 +414,9 @@ Indeks: (product_id, remaining_quantity > 0, expiry_date, received_at) — FEFO 
 | batch_id | FK → Batch, null | Muddatli tovar partiya bo'yicha sanaladi |
 | expected_quantity | decimal(12,3) | Snapshot |
 | actual_quantity | decimal(12,3), null | Sanalgan |
-| difference | decimal(12,3), null | `actual − expected` |
+| difference | decimal(12,3), null | Sanash paytida `actual − expected` (taxminiy); yakunlashda `actual − joriy qoldiq` |
+
+Unikal: (inventory_id, product_id, batch_id) — partiyasiz qatorlar uchun (inventory_id, product_id).
 | cost_price | decimal(14,2) | |
 | difference_amount | decimal(14,2), null | |
 
@@ -844,13 +862,13 @@ Cheklov: bitta `marking_code` faqat bitta faol (qaytarilmagan) sotuvda bo'ladi.
 **6.1. Sotuv**
 1. Skanerlangan kod avval `ProductBarcode` dan qidiriladi. Topilmasa `ScaleBarcodeFormat` prefiksi tekshiriladi: koddan PLU va og'irlik o'qiladi, so'ng `Product.plu_code` bo'yicha tovar topiladi.
 2. Narx 6-qoida bo'yicha aniqlanadi, keyin aksiyalar qo'llanadi (9-qoida), qo'lda berilgan chegirma limiti tekshiriladi (8-qoida).
-3. Har bir qator uchun FEFO bo'yicha partiyalar bloklanib ayriladi va `SaleItemBatch` yoziladi. Shuningdek `StockMovement(sale, −)` yoziladi, `Batch.remaining_quantity` va `Product.stock_quantity` kamayadi.
+3. Har bir qator uchun FEFO bo'yicha partiyalar bloklanib ayriladi va `SaleItemBatch` yoziladi. Shuningdek `StockMovement(sale, −)` yoziladi, `BatchStock` va `Stock` kamayadi. Qoldiq yetmasa sotuv to'xtamaydi (2-qoida).
 4. `SalePayment` qatorlari yoziladi. `debt_amount > 0` bo'lsa, limit tekshiriladi, `CustomerTransaction(sale_debt, +)` yoziladi va `Customer.debt_balance` oshadi.
 5. `FiscalReceipt(sale, pending)` yaratiladi. Integratsiya ulangach, u alohida jarayon orqali yuboriladi.
 
-**6.2. Chekni bekor qilish** — 10-qoida shartlari tekshiriladi. Partiyalarga qoldiq qaytariladi (`StockMovement(sale_cancel, +)`), nasiya bo'lsa `CustomerTransaction(sale_cancel, −)` yoziladi, `AuditLog` ga yoziladi.
+**6.2. Chekni bekor qilish** — 10-qoida shartlari tekshiriladi. Partiyalarga qoldiq qaytariladi (`StockMovement(sale_cancel, +)`), keyin qolgan manfiy partiyalar yopiladi (2-qoida), nasiya bo'lsa `CustomerTransaction(sale_cancel, −)` yoziladi, `AuditLog` ga yoziladi.
 
-**6.3. Qaytarish** — chek raqami bo'yicha bajariladi. Qaytgan tovar `SaleItemBatch` dagi partiyalarga teskari tartibda qaytariladi. Summa avval chekning qolgan qarzidan ayriladi (`debt_reduction_amount`, `Sale.debt_paid_amount` oshadi), qolgani pul bilan qaytariladi. `FiscalReceipt(refund)` yaratiladi.
+**6.3. Qaytarish** — chek raqami bo'yicha bajariladi. Qaytgan tovar `SaleItemBatch` dagi partiyalarga teskari tartibda qaytariladi, keyin qolgan manfiy partiyalar yopiladi (2-qoida). Summa avval chekning qolgan qarzidan ayriladi (`debt_reduction_amount`, `Sale.debt_paid_amount` oshadi), qolgani pul bilan qaytariladi. `FiscalReceipt(refund)` yaratiladi.
 
 **6.4. Qarz to'lovi** — `CustomerPayment` yoziladi. Summa `debt_due_date`/`created_at` bo'yicha eng eski ochiq nasiya cheklariga `DebtAllocation` qatorlari bilan taqsimlanadi. Keyin `CustomerTransaction(payment, −)` yoziladi.
 
@@ -859,7 +877,7 @@ Cheklov: bitta `marking_code` faqat bitta faol (qaytarilmagan) sotuvda bo'ladi.
 **6.6. Ta'minotchiga qaytarish** — tovar tanlangan partiyadan ayriladi (`StockMovement(supplier_return, −)`) va `SupplierTransaction(return, −)` yoziladi.
 
 **6.7. Inventarizatsiya** — `counting` holatiga o'tishda `expected_quantity` snapshot olinadi. Yakunlashda har bir farq uchun quyidagilar bajariladi: kamomad FEFO bo'yicha partiyalardan ayriladi, ortiqcha esa `Batch(source=inventory_surplus, cost=last_cost_price)` sifatida qo'shiladi. Ikkala holatda ham `StockMovement(inventory)` yoziladi.
-> Sanash paytida savdo davom etsa, yakunlashda `expected_quantity` ga sanash boshlangandan keyingi harakatlar qo'shiladi.
+> Yakunlashda farq joriy qoldiqdan hisoblanadi (`actual − joriy qoldiq`, tovar bloklangan holda). Shuning uchun sanash paytidagi savdo/kirimlar ham, bir vaqtda ochilgan boshqa inventarizatsiyaning tuzatishlari ham hisobga olinadi va qoldiq ikki marta tuzatilmaydi.
 
 **6.8. Hisobdan chiqarish** — `approved` holatiga o'tganda partiyadan ayriladi (`StockMovement(write_off, −)`).
 
@@ -879,9 +897,9 @@ Cheklov: bitta `marking_code` faqat bitta faol (qaytarilmagan) sotuvda bo'ladi.
 | Sof foyda | Yalpi foyda − `Expense` (kategoriyalar bo'yicha) − hisobdan chiqarishlar − inventarizatsiya kamomadi |
 | Kassir bo'yicha | `Sale.cashier_id`: cheklar soni, summa, chegirmalar, bekor qilingan va qaytarilgan cheklar |
 | ABC / eng ko'p sotilgan | `SaleItem` ni tovar bo'yicha guruhlash (summa/foyda ulushi). Qotib qolgan tovar = N kun ichida sotuvi yo'q, lekin qoldig'i bor |
-| Qoldiq qiymati | Σ `Batch.remaining_quantity × cost_price` |
-| Kam qolgan | `Product.stock_quantity < min_stock` |
-| Muddati yaqin / o'tgan | `Batch.expiry_date ≤ today + expiry_warning_days`, `remaining_quantity > 0` |
+| Qoldiq qiymati | Σ `BatchStock.quantity × Batch.cost_price` (`quantity > 0`) |
+| Kam qolgan | `Stock.quantity < min_stock` |
+| Muddati yaqin / o'tgan | `Batch.expiry_date ≤ today + expiry_warning_days`, `BatchStock.quantity > 0` |
 | Qarzdorlar / muddati o'tgan | `Sale.debt_amount − debt_paid_amount > 0`, `debt_due_date < today` |
 | Akt-sverka | `CustomerTransaction` / `SupplierTransaction` davr bo'yicha |
 | X/Z hisobot | `Shift` + `ShiftClosing` + smena hujjatlari |

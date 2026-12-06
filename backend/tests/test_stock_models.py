@@ -121,3 +121,96 @@ def test_next_purchase_settles_negative_batch(shop, admin, cashier, cash):
     _sell(shop, cashier, cash, p, 6, 5000)
     assert _check_consistent(p) == D("0")
     assert not BatchStock.objects.filter(product=p, quantity__lt=0).exists()
+
+
+def _batch_balances(product):
+    return list(BatchStock.objects.filter(product=product).order_by("batch_id").values_list("quantity", flat=True))
+
+
+def _two_batches_and_overdraft(shop, admin, cashier, cash, name):
+    """2 partiya × 5; 1-chek 1-partiyani tugatadi, 2-chek 2-partiyani tugatib −2 ga tushiradi."""
+    from .conftest import stock_in
+
+    p = make_product(name, "5000")
+    stock_in(admin, p, [(5, 3000, None)])
+    stock_in(admin, p, [(5, 3000, None)])
+    s1 = _sell(shop, cashier, cash, p, 5, 5000)
+    _sell(shop, cashier, cash, p, 7, 5000)
+    assert _batch_balances(p) == [D("0"), D("-2")]
+    return p, s1
+
+
+def test_cancel_sale_settles_negative_batch(shop, admin, cashier, cash):
+    p, s1 = _two_batches_and_overdraft(shop, admin, cashier, cash, "Bekor + manfiy")
+    cancel_sale(s1, user=cashier, reason="test")
+    assert _check_consistent(p) == D("3")
+    # Manfiy va musbat partiya yonma-yon qolmaydi
+    assert _batch_balances(p) == [D("3"), D("0")]
+
+
+def test_partial_return_settles_negative_batch(shop, admin, cashier, cash):
+    from apps.sales.services import create_return
+
+    p, s1 = _two_batches_and_overdraft(shop, admin, cashier, cash, "Qaytarish + manfiy")
+    item = s1.items.get()
+    create_return(s1, user=cashier, shift=shop["shift"], items=[{"sale_item_id": item.id, "quantity": 3}],
+                  refund_method_id=cash.id, reason="test")
+    assert _check_consistent(p) == D("1")
+    assert _batch_balances(p) == [D("1"), D("0")]
+
+
+def test_cancel_multi_batch_sale_restores_each_batch(shop, cashier, cash):
+    """Yopish hamma qator qaytgandan keyin bo'ladi: har partiya o'z miqdoriga qaytadi."""
+    milk = shop["milk"]  # 2 partiya × 5, muddatlari har xil
+    sale = _sell(shop, cashier, cash, milk, 13, 10000)
+    cancel_sale(sale, user=cashier, reason="test")
+    for batch in milk.batches.select_related("stock"):
+        assert batch.remaining_quantity == batch.initial_quantity
+
+
+# ---------------- Inventarizatsiya ----------------
+
+
+def _count(inv, product, actual):
+    from apps.inventory.services import save_inventory_counts
+
+    save_inventory_counts(inv, [{"id": inv.items.get(product=product).id, "actual_quantity": D(actual)}])
+
+
+def test_overlapping_inventories_do_not_double_adjust(shop, admin):
+    from apps.inventory.services import complete_inventory, create_inventory, start_inventory
+
+    cola = shop["cola"]  # 24
+    a = start_inventory(create_inventory(user=admin, responsible_user=admin))
+    b = start_inventory(create_inventory(user=admin, responsible_user=admin))
+    _count(a, cola, "20")
+    _count(b, cola, "20")
+    complete_inventory(a, admin)
+    b = complete_inventory(b, admin)
+    assert _check_consistent(cola) == D("20")
+    assert b.items.get(product=cola).difference == D("0")
+    assert b.shortage_amount == D("0")
+
+
+def test_inventory_accounts_for_sales_during_count(shop, admin, cashier, cash):
+    from apps.inventory.services import complete_inventory, create_inventory, start_inventory
+
+    cola = shop["cola"]  # 24, tannarx 9000
+    inv = start_inventory(create_inventory(user=admin, responsible_user=admin))
+    _sell(shop, cashier, cash, cola, 4, 12000)
+    _count(inv, cola, "18")
+    inv = complete_inventory(inv, admin)
+    assert _check_consistent(cola) == D("18")
+    assert inv.shortage_amount == D("18000")
+
+
+def test_inventory_line_without_batch_is_unique(shop, admin):
+    from django.db import IntegrityError, transaction
+
+    from apps.inventory.models import InventoryItem
+    from apps.inventory.services import create_inventory
+
+    inv = create_inventory(user=admin, responsible_user=admin)
+    InventoryItem.objects.create(inventory=inv, product=shop["cola"])
+    with pytest.raises(IntegrityError), transaction.atomic():
+        InventoryItem.objects.create(inventory=inv, product=shop["cola"])

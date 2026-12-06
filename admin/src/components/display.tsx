@@ -125,12 +125,12 @@ export const MOVEMENT_TYPE: Record<string, string> = {
   supplier_return: "Ta'minotchiga qaytarildi",
   inventory: 'Inventarizatsiya',
   write_off: 'Hisobdan chiqarish',
-  opening_balance: "Boshlang'ich qoldiq",
+  negative_settle: 'Manfiy qoldiq yopildi',
 }
 export const BATCH_SOURCE: Record<string, string> = {
   purchase: 'Kirim',
   inventory_surplus: 'Inventarizatsiya ortiqchasi',
-  opening_balance: "Boshlang'ich qoldiq",
+  no_receipt: 'Kirimsiz sotuv',
 }
 export const CUSTOMER_TX_TYPE: Record<string, string> = {
   sale_debt: 'Nasiya savdo',

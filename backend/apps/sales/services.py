@@ -18,7 +18,7 @@ from apps.core.utils import ZERO, D, audit, r2, r3, vat_from_gross
 from apps.customers.models import Customer, CustomerTransaction
 from apps.customers.services import allocate_fifo, lock_customer, post_transaction
 from apps.inventory.models import StockMovement
-from apps.inventory.services import DocRef, deduct_fefo, lock_products, return_to_batch
+from apps.inventory.services import DocRef, deduct_fefo, lock_products, return_to_batch, settle_negative_batches
 from apps.promotions.services import active_promotions, apply_line_promotions, best_receipt_promotion
 
 from .models import FiscalReceipt, Sale, SaleItem, SaleItemBatch, SaleItemMarking, SalePayment, SaleReturn, SaleReturnItem
@@ -371,6 +371,9 @@ def cancel_sale(sale: Sale, *, user, reason: str) -> Sale:
             return_to_batch(products[item.product_id], sib.batch, sib.base_quantity, mtype=StockMovement.Type.SALE_CANCEL,
                             user=user, doc=DocRef("sale", sale.id, item.id))
         item.markings.all().delete()
+    # Hamma qator o'z partiyasiga qaytgandan keyin — qolgan manfiy partiyalarni yopish
+    for product in products.values():
+        settle_negative_batches(product, user=user, doc=DocRef("sale", sale.id))
     # Asl sotuv harakatlari "bekor qilingan" deb belgilanadi (qoldiq yuqoridagi teskari harakat bilan qaytdi)
     StockMovement.objects.filter(
         document_type="sale", document_id=sale.id, type=StockMovement.Type.SALE
@@ -460,6 +463,10 @@ def create_return(sale: Sale, *, user, shift: Shift, items, refund_method_id=Non
         item.save(update_fields=["returned_quantity"])
         total += amount
         vat_total += ri.vat_amount
+
+    returned_products = {sale_items[int(raw["sale_item_id"])].product_id for raw in items}
+    for product_id in sorted(returned_products):
+        settle_negative_batches(products[product_id], user=user, doc=DocRef("sale_return", ret.id))
 
     total = r2(total)
     debt_reduction = min(total, sale.debt_remaining) if sale.debt_remaining > 0 else ZERO
