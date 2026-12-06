@@ -62,13 +62,17 @@ def apply_line_promotions(lines, promos) -> None:
                 line.promotion, line.promo_discount = promo, disc
 
     # Komplekt: qatorlardagi oddiy aksiyalardan foydaliroq bo'lsa, o'rniga qo'llanadi.
+    # Har bir komplekt faqat oddiy aksiyalar bilan solishtiriladi (sof foyda = komplekt chegirmasi −
+    # u almashtiradigan oddiy chegirmalar). Keyin sof foydasi kattasidan boshlab qo'llanadi; qatorlari
+    # allaqachon boshqa komplektga olingan komplekt o'tkazib yuboriladi — komplekt yarim qo'llanmaydi.
+    by_product = defaultdict(list)
+    for line in lines:
+        by_product[line.product.id].append(line)
+    candidates = []
     for promo in (p for p in promos if p.type == Promotion.Type.BUNDLE):
         parts = [i for i in promo.items.all() if i.product_id and i.quantity]
         if not parts:
             continue
-        by_product = defaultdict(list)
-        for line in lines:
-            by_product[line.product.id].append(line)
         if any(p.product_id not in by_product for p in parts):
             continue
         count = min(
@@ -76,17 +80,26 @@ def apply_line_promotions(lines, promos) -> None:
         )
         if count <= 0:
             continue
-        involved = [l for p in parts for l in by_product[p.product_id]]
+        involved = list({id(l): l for p in parts for l in by_product[p.product_id]}.values())
         regular = sum(
             (p.quantity * (by_product[p.product_id][0].unit_price / by_product[p.product_id][0].ratio) for p in parts), ZERO
         )
-        bundle_discount = r2((regular - promo.value) * count)
-        if bundle_discount <= sum((l.promo_discount for l in involved), ZERO):
-            continue
         gross_total = sum((l.quantity * l.unit_price for l in involved), ZERO)
         if gross_total <= 0:
             continue
-        bundle_discount = min(bundle_discount, r2(gross_total))
+        bundle_discount = min(r2((regular - promo.value) * count), r2(gross_total))
+        gain = bundle_discount - sum((l.promo_discount for l in involved), ZERO)
+        if gain <= 0:
+            continue
+        candidates.append((gain, promo, involved, bundle_discount, gross_total))
+
+    # Barqaror saralash: foyda teng bo'lsa aksiyalar tartibi (ustuvorlik) saqlanadi
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    claimed: set[int] = set()
+    for _gain, promo, involved, bundle_discount, gross_total in candidates:
+        if any(id(l) in claimed for l in involved):
+            continue
+        claimed.update(id(l) for l in involved)
         rest = bundle_discount
         for idx, line in enumerate(involved):
             share = rest if idx == len(involved) - 1 else r2(bundle_discount * line.quantity * line.unit_price / gross_total)

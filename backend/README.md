@@ -50,3 +50,22 @@ Har bir viewset'da `required_perms` lug'ati bor: `{"read": ..., "write": ..., "<
 Sukut bo'yicha yopiq: `required_perms` yozilmagan yoki so'rovga mos kalit topilmagan view 403 qaytaradi. Faqat autentifikatsiya yetarli bo'lgan amal uchun qiymatni `AUTHENTICATED` (`apps.users.permissions`) qiling, masalan `{"read": AUTHENTICATED, "write": "cashbox.manage"}`.
 
 Chegirmani tasdiqlovchi PIN noto'g'ri 5 marta kiritilsa, o'sha tasdiqlovchi 15 daqiqaga bloklanadi. Hisoblagich Django keshida: bir nechta gunicorn worker bo'lsa `CACHE_URL` bilan umumiy kesh bering (docker-compose'da `filecache:///tmp/pos-cache`).
+
+## Nasiya eslatmalari (Telegram / SMS)
+
+`apps/customers/notifications.py` xabarlarni `NotificationLog` ga yozadi va yuboradi:
+
+- **Qarz eslatmasi** — chek muddatiga `Do'kon sozlamalari → debt_reminder_days_before` kun qolganda.
+- **Muddati o'tgan qarz** — muddat o'tgach, har `overdue_reminder_interval_days` kunda bir marta (xato bilan tugagani ertasi kuni qayta urinadi).
+- **To'lov qabul qilindi** — `POST /api/v1/customers/{id}/pay/` dan keyin (tranzaksiya commit bo'lgach) navbatga qo'yiladi.
+
+Kanal: mijozda `telegram_chat_id` bo'lsa va bot sozlangan bo'lsa — Telegram, aks holda `sms_enabled` + telefon bo'lsa — SMS (Eskiz.uz). Sozlanmagan kanal uchun xabar navbatga qo'yilmaydi. Bir kunda bitta chek/tur/kanal uchun xabar takrorlanmaydi.
+
+```powershell
+# .env: TELEGRAM_BOT_TOKEN, ESKIZ_EMAIL, ESKIZ_PASSWORD, ESKIZ_FROM (sukut 4546)
+.venv\Scripts\python manage.py send_debt_reminders               # navbatga qo'yish + yuborish (barcha faol do'konlar)
+.venv\Scripts\python manage.py send_debt_reminders --shop baraka # bitta do'kon
+.venv\Scripts\python manage.py send_debt_reminders --queue-only  # faqat navbatga qo'yish
+```
+
+Serverda `docker-compose.yml` dagi `reminders` servisi buyruqni har soatda ishga tushiradi. Eskiz'da SMS matn shablonlari moderatsiyadan o'tgan bo'lishi kerak; `4546` jo'natuvchisi faqat test uchun. Yuborish natijasi — `GET /api/v1/notifications/` (holat, xato matni).

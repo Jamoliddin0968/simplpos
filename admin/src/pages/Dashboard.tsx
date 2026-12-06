@@ -9,17 +9,18 @@ import { StatCard } from '../components/display'
 import { Page } from '../components/Page'
 import { fmtDateTime, fmtMoney, fmtNum, num } from '../lib/format'
 
+// Pul qiymatlari API'dan satr ("12000.00") bo'lib keladi — hisob/grafik uchun num() orqali
 interface Dashboard {
-  today: { total: number; count: number }
-  month: { total: number; count: number }
-  today_gross_profit?: number
-  debtors_total: number
+  today: { total: string; count: number }
+  month: { total: string; count: number }
+  today_gross_profit?: string
+  debtors_total: string
   debtors_count: number
   overdue_count: number
   low_stock_count: number
   expiring_count: number
   open_shifts: { id: number; cash_register__name: string; opened_at: string }[]
-  chart: { date: string; total: number; count: number }[]
+  chart: { date: string; total: string; count: number }[]
 }
 
 export default function Dashboard() {

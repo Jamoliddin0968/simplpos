@@ -57,7 +57,7 @@ class Product(TimeStampedModel):
     ikpu_code = models.CharField(max_length=20, blank=True)
     vat_percent = percent()
     min_stock = qty()
-    last_cost_price = money()
+    last_cost_price = money(max_digits=16, decimal_places=4)  # asosiy birlik tannarxi (4 xona)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
 

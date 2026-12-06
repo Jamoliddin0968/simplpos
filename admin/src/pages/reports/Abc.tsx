@@ -9,22 +9,23 @@ import { Page, Toolbar } from '../../components/Page'
 import { fmtDateTime, fmtNum, num, toApiDate } from '../../lib/format'
 import { RangePicker, useRange } from './Profit'
 
+// Pul/miqdor/foiz API'dan satr bo'lib keladi ("12000.00", "1.000")
 interface AbcRow {
   id: number
   name: string
-  quantity: number
-  revenue: number
-  cost?: number
-  profit?: number
-  margin_percent?: number
-  share_percent: number
-  cumulative_percent: number
+  quantity: string
+  revenue: string
+  cost?: string
+  profit?: string
+  margin_percent?: string
+  share_percent: string
+  cumulative_percent: string
   abc: 'A' | 'B' | 'C'
 }
 interface Dead {
   id: number
   name: string
-  stock_quantity: number | string
+  stock_quantity: string
   last_sale: string | null
 }
 
@@ -74,8 +75,8 @@ export default function Abc() {
             { title: 'Jamlanma', dataIndex: 'cumulative_percent', align: 'right', render: (v) => `${fmtNum(v)}%` },
             ...(showProfit
               ? [
-                  { title: 'Foyda', dataIndex: 'profit', align: 'right' as const, render: (v: number) => <Money value={v} /> },
-                  { title: 'Marja', dataIndex: 'margin_percent', align: 'right' as const, render: (v: number) => `${fmtNum(v)}%` },
+                  { title: 'Foyda', dataIndex: 'profit', align: 'right' as const, render: (v: string) => <Money value={v} /> },
+                  { title: 'Marja', dataIndex: 'margin_percent', align: 'right' as const, render: (v: string) => `${fmtNum(v)}%` },
                 ]
               : []),
           ]}

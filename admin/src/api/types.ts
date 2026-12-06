@@ -561,4 +561,5 @@ export interface StoreSettings {
   expiry_warning_days: number
   debt_reminder_days_before: number
   overdue_reminder_interval_days: number
+  default_debt_days: number
 }

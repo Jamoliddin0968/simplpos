@@ -67,7 +67,7 @@ function ItemsTable({ form, readOnly }: { form: FormInstance; readOnly: boolean 
         product_name: p.name,
         package: base?.id,
         track_expiry: p.track_expiry,
-        cost_price: row.cost_price ?? (p.last_cost_price && num(p.last_cost_price) > 0 ? String(num(p.last_cost_price)) : undefined),
+        cost_price: row.cost_price ?? (p.last_cost_price && num(p.last_cost_price) > 0 ? String(Math.round(num(p.last_cost_price) * 100) / 100) : undefined),  // tannarx 4 xona, kirim narxi 2 xona
       })
     } catch (e) {
       showError(e)

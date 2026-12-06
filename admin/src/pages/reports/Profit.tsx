@@ -8,29 +8,30 @@ import { Money, Qty, StatCard } from '../../components/display'
 import { Page, Toolbar } from '../../components/Page'
 import { fmtDate, fmtMoney, fmtNum, num, toApiDate } from '../../lib/format'
 
+// Pul/miqdor/foiz API'dan satr bo'lib keladi ("12000.00", "1.000"): hisob/grafik/tartiblash num() orqali
 interface ProfitRow {
   id: number | string
   name: string
-  quantity?: number
-  revenue: number
-  cost: number
-  profit: number
-  margin_percent?: number
+  quantity?: string
+  revenue: string
+  cost: string
+  profit: string
+  margin_percent?: string
 }
 interface ProfitReport {
   date_from: string
   date_to: string
   summary: {
-    revenue: number
-    cost: number
-    gross_profit: number
-    expenses: number
-    write_offs: number
-    inventory_shortage: number
-    inventory_surplus: number
-    net_profit: number
+    revenue: string
+    cost: string
+    gross_profit: string
+    expenses: string
+    write_offs: string
+    inventory_shortage: string
+    inventory_surplus: string
+    net_profit: string
   }
-  expenses_by_category: { category__name: string; total: number }[]
+  expenses_by_category: { category__name: string; total: string }[]
   rows: ProfitRow[]
 }
 
@@ -142,13 +143,13 @@ export default function Profit() {
               columns={[
                 { title: groupBy === 'day' ? 'Kun' : groupBy === 'category' ? 'Kategoriya' : 'Tovar', dataIndex: 'name', render: (v) => (groupBy === 'day' ? fmtDate(v) : v) },
                 ...(groupBy !== 'day'
-                  ? [{ title: 'Miqdor', dataIndex: 'quantity', align: 'right' as const, render: (v: number) => <Qty value={v} /> }]
+                  ? [{ title: 'Miqdor', dataIndex: 'quantity', align: 'right' as const, render: (v: string) => <Qty value={v} /> }]
                   : []),
                 { title: 'Tushum', dataIndex: 'revenue', align: 'right', sorter: (a, b) => num(a.revenue) - num(b.revenue), render: (v) => <Money value={v} /> },
                 { title: 'Tannarx', dataIndex: 'cost', align: 'right', render: (v) => <Money value={v} /> },
                 { title: 'Foyda', dataIndex: 'profit', align: 'right', sorter: (a, b) => num(a.profit) - num(b.profit), render: (v) => <Money value={v} strong /> },
                 ...(groupBy !== 'day'
-                  ? [{ title: 'Marja', dataIndex: 'margin_percent', align: 'right' as const, render: (v: number) => `${fmtNum(v)}%` }]
+                  ? [{ title: 'Marja', dataIndex: 'margin_percent', align: 'right' as const, render: (v: string) => `${fmtNum(v)}%` }]
                   : []),
               ]}
             />

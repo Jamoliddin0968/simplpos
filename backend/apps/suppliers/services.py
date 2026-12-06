@@ -10,6 +10,7 @@ from apps.cashbox.services import lock_open_shift, require_cashier
 from apps.catalog.models import PriceHistory, PriceType
 from apps.catalog.services import set_price
 from apps.core.exceptions import BusinessError
+from apps.core.ledger import Ledger
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2, r3
 from apps.inventory.models import Batch, StockMovement
@@ -18,18 +19,15 @@ from apps.inventory.services import DocRef, add_batch, deduct_from_batch, lock_p
 from .models import Purchase, Supplier, SupplierPayment, SupplierReturn, SupplierTransaction
 
 
+ledger = Ledger(Supplier, SupplierTransaction, "supplier")
+
+
 def post_transaction(supplier: Supplier, ttype, amount, *, user, doc_type="", doc_id=None, note=""):
-    amount = r2(amount)
-    supplier.debt_balance = r2(supplier.debt_balance + amount)
-    supplier.save(update_fields=["debt_balance", "updated_at"])
-    return SupplierTransaction.objects.create(
-        supplier=supplier, type=ttype, amount=amount, balance_after=supplier.debt_balance,
-        document_type=doc_type, document_id=doc_id, user=user, note=note,
-    )
+    return ledger.post(supplier, ttype, amount, user=user, doc_type=doc_type, doc_id=doc_id, note=note)
 
 
 def lock_supplier(pk) -> Supplier:
-    return Supplier.objects.select_for_update().get(pk=pk)
+    return ledger.lock(pk)
 
 
 def recalc_purchase(purchase: Purchase):
@@ -56,7 +54,8 @@ def receive_purchase(purchase: Purchase, user) -> Purchase:
         if item.package.product_id != item.product_id:
             raise BusinessError("Qadoq boshqa tovarga tegishli.")
         product = products[item.product_id]
-        base_cost = r2(item.cost_price / item.package.ratio)
+        # Birlik tannarxi 4 xonada: 3 donali quti 10000 → 3333.3333, partiya qiymati 10000.00 bo'lib qoladi
+        base_cost = (item.cost_price / item.package.ratio).quantize(Decimal("0.0001"), rounding="ROUND_HALF_UP")
         batch = add_batch(
             product, item.base_quantity, base_cost,
             source=Batch.Source.PURCHASE, mtype=StockMovement.Type.PURCHASE, user=user,
@@ -121,13 +120,8 @@ def cancel_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
 
 @transaction.atomic
 def adjust_balance(supplier: Supplier, amount, *, user, note, opening=False) -> SupplierTransaction:
-    if r2(amount) == 0:
-        raise BusinessError("Tuzatish summasi nol bo'lmasligi kerak.")
-    supplier = lock_supplier(supplier.pk)
-    if opening and supplier.transactions.filter(type=SupplierTransaction.Type.OPENING_BALANCE).exists():
-        raise BusinessError("Boshlang'ich qoldiq allaqachon kiritilgan. O'zgartirish uchun tuzatish kiriting.")
-    ttype = SupplierTransaction.Type.OPENING_BALANCE if opening else SupplierTransaction.Type.ADJUSTMENT
-    return post_transaction(supplier, ttype, amount, user=user, note=note)
+    _, tx = ledger.adjust(supplier, amount, user=user, note=note, opening=opening)
+    return tx
 
 
 @transaction.atomic
@@ -216,14 +210,4 @@ def complete_supplier_return(sr: SupplierReturn, user) -> SupplierReturn:
 
 
 def statement(supplier: Supplier, date_from=None, date_to=None) -> dict:
-    qs = supplier.transactions.all()
-    opening = ZERO
-    if date_from:
-        opening = D(qs.filter(created_at__date__lt=date_from).aggregate(s=Sum("amount"))["s"])
-        qs = qs.filter(created_at__date__gte=date_from)
-    if date_to:
-        qs = qs.filter(created_at__date__lte=date_to)
-    rows = list(qs.values("id", "created_at", "type", "amount", "balance_after", "document_type", "document_id", "note"))
-    debit = sum((r["amount"] for r in rows if r["amount"] > 0), Decimal("0"))
-    credit = sum((-r["amount"] for r in rows if r["amount"] < 0), Decimal("0"))
-    return {"opening_balance": opening, "debit": debit, "credit": credit, "closing_balance": opening + debit - credit, "rows": rows}
+    return ledger.statement(supplier, date_from, date_to)

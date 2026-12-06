@@ -149,6 +149,14 @@ CORS_ALLOW_HEADERS = (*default_headers, "x-shop")
 # Ko'p do'konli rejim (server/SaaS): har do'kon alohida PostgreSQL sxemasida (apps/shops).
 # Sukut bo'yicha o'chiq — bitta do'kon (masalan, Windows lokal o'rnatma). docker-compose.yml da yoqilgan.
 MULTI_SHOP = env.bool("MULTI_SHOP", default=False)
+
+# Mijozlarga nasiya eslatmalari (apps/customers/notifications.py, `manage.py send_debt_reminders`).
+# Bo'sh qoldirilgan kanal uchun xabar navbatga qo'yilmaydi.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+ESKIZ_EMAIL = env("ESKIZ_EMAIL", default="")
+ESKIZ_PASSWORD = env("ESKIZ_PASSWORD", default="")
+ESKIZ_FROM = env("ESKIZ_FROM", default="4546")
+
 if MULTI_SHOP and "postgresql" not in DATABASES["default"]["ENGINE"]:
     # Aks holda rejim jimgina o'chib, barcha do'konlar bitta (SQLite) bazaga yozilardi
     from django.core.exceptions import ImproperlyConfigured

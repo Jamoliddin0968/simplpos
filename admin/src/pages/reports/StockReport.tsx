@@ -7,20 +7,21 @@ import { DaysLeftTag, Money, Qty, StatCard } from '../../components/display'
 import { Page } from '../../components/Page'
 import { fmtDate } from '../../lib/format'
 
+// Pul/miqdor API'dan satr bo'lib keladi ("12000.00", "1.000").
 // Tannarxdagi qiymatlar `stock.view_cost` ruxsati bo'lmasa null keladi
 interface StockReportData {
-  total_value: number | null
+  total_value: string | null
   products_in_stock: number
-  by_category: { product__category__name: string | null; value: number | null; items: number }[]
-  low_stock: { id: number; name: string; stock_quantity: number | string; min_stock: number | string }[]
+  by_category: { product__category__name: string | null; value: string | null; items: number }[]
+  low_stock: { id: number; name: string; stock_quantity: string; min_stock: string }[]
   expiring: {
     batch_id: number
     product_id: number
     product: string
     expiry_date: string
     days_left: number
-    remaining_quantity: number | string
-    value: number | null
+    remaining_quantity: string
+    value: string | null
   }[]
 }
 
@@ -66,7 +67,7 @@ export default function StockReport() {
                     { title: 'Kategoriya', dataIndex: 'product__category__name', render: (v) => v ?? 'Kategoriyasiz' },
                     { title: 'Tovarlar', dataIndex: 'items', align: 'right' },
                     ...(showCost
-                      ? [{ title: 'Qiymat', dataIndex: 'value', align: 'right' as const, render: (v: number | null) => <Money value={v} strong /> }]
+                      ? [{ title: 'Qiymat', dataIndex: 'value', align: 'right' as const, render: (v: string | null) => <Money value={v} strong /> }]
                       : []),
                   ]}
                 />
@@ -107,7 +108,7 @@ export default function StockReport() {
                     { title: 'Qolgan kun', dataIndex: 'days_left', render: (v) => <DaysLeftTag days={v} /> },
                     { title: 'Qoldiq', dataIndex: 'remaining_quantity', align: 'right', render: (v) => <Qty value={v} /> },
                     ...(showCost
-                      ? [{ title: 'Qiymat', dataIndex: 'value', align: 'right' as const, render: (v: number | null) => <Money value={v} /> }]
+                      ? [{ title: 'Qiymat', dataIndex: 'value', align: 'right' as const, render: (v: string | null) => <Money value={v} /> }]
                       : []),
                   ]}
                 />

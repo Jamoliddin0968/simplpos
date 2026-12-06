@@ -1,7 +1,7 @@
 """Ombor: partiyalar, FEFO, qoldiq jurnali, inventarizatsiya, hisobdan chiqarish."""
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.db.models import F, Max, Sum
@@ -13,6 +13,13 @@ from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2, r3
 
 from .models import Batch, BatchStock, Inventory, InventoryItem, Stock, StockMovement, WriteOff
+
+UNIT_COST_STEP = Decimal("0.0001")
+
+
+def r4(value) -> Decimal:
+    """Birlik tannarxi 4 xonagacha yaxlitlanadi (summalar esa `r2` bilan 2 xonada saqlanadi)."""
+    return D(value).quantize(UNIT_COST_STEP, rounding=ROUND_HALF_UP)
 
 
 @dataclass
@@ -103,7 +110,7 @@ def add_batch(
         purchase_item=purchase_item,
         batch_number=batch_number,
         expiry_date=expiry_date,
-        cost_price=r2(cost_price),
+        cost_price=r4(cost_price),
         initial_quantity=quantity,
         received_at=timezone.now(),
     )
@@ -168,7 +175,7 @@ def _overdraft_batch(product: Product) -> Batch:
         product=product,
         source=Batch.Source.NO_RECEIPT,
         batch_number=DocumentSequence.next("batch"),
-        cost_price=r2(product.last_cost_price),
+        cost_price=r4(product.last_cost_price),
         initial_quantity=ZERO,
         received_at=timezone.now(),
     )

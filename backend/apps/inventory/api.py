@@ -10,6 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.core.models import DocumentSequence, Store
+from apps.core.utils import r2
 
 from .models import Batch, Inventory, InventoryItem, StockMovement, WriteOff, WriteOffItem
 from .services import (
@@ -244,7 +245,7 @@ class WriteOffSerializer(HideCostMixin, serializers.ModelSerializer):
         items = validated.pop("items")
         wo = WriteOff.objects.create(number=DocumentSequence.next("write_off"), **validated)
         WriteOffItem.objects.bulk_create(
-            [WriteOffItem(write_off=wo, cost_price=i["batch"].cost_price, total=i["quantity"] * i["batch"].cost_price, **i) for i in items]
+            [WriteOffItem(write_off=wo, cost_price=i["batch"].cost_price, total=r2(i["quantity"] * i["batch"].cost_price), **i) for i in items]
         )
         return wo
 
@@ -259,7 +260,7 @@ class WriteOffSerializer(HideCostMixin, serializers.ModelSerializer):
         if items is not None:
             instance.items.all().delete()
             WriteOffItem.objects.bulk_create(
-                [WriteOffItem(write_off=instance, cost_price=i["batch"].cost_price, total=i["quantity"] * i["batch"].cost_price, **i) for i in items]
+                [WriteOffItem(write_off=instance, cost_price=i["batch"].cost_price, total=r2(i["quantity"] * i["batch"].cost_price), **i) for i in items]
             )
         return instance
 

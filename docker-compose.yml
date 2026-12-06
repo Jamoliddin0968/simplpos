@@ -22,7 +22,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &backend-env
       DEBUG: "False"
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY ni .env da bering}
       DATABASE_URL: postgres://${POSTGRES_USER:-pos}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pos}
@@ -34,8 +34,27 @@ services:
       CACHE_URL: filecache:///tmp/pos-cache
       # Caddy X-Forwarded-For ni mijoz IP si bilan yozadi (audit jurnali uchun)
       USE_X_FORWARDED_FOR: "True"
+      # Nasiya eslatmalari (bo'sh kanal ishlatilmaydi). backend ham kerak: to'lov xabarini navbatga qo'yadi
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ESKIZ_EMAIL: ${ESKIZ_EMAIL:-}
+      ESKIZ_PASSWORD: ${ESKIZ_PASSWORD:-}
+      ESKIZ_FROM: ${ESKIZ_FROM:-4546}
     volumes:
       - static:/app/staticfiles
+
+  # Nasiya eslatmalari: har soatda barcha faol do'konlar uchun navbatga qo'yadi va yuboradi (Telegram / SMS).
+  # backend image'i; migratsiyalarni backend bajaradi, shuning uchun entrypoint almashtirilgan.
+  reminders:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    user: app
+    environment: *backend-env
+    entrypoint: ["/bin/sh", "-c", "while true; do python manage.py send_debt_reminders || echo 'send_debt_reminders xato bilan tugadi'; sleep 3600; done"]
 
   web:
     build: ./admin

@@ -100,7 +100,7 @@ class SaleItemBatch(models.Model):
     sale_item = models.ForeignKey(SaleItem, on_delete=models.CASCADE, related_name="batches")
     batch = models.ForeignKey("inventory.Batch", on_delete=models.PROTECT, related_name="sale_lines")
     base_quantity = qty()
-    cost_price = money()
+    cost_price = money(max_digits=16, decimal_places=4)  # partiyaning birlik tannarxi (4 xona)
     returned_quantity = qty()
 
 

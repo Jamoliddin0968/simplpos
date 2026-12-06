@@ -19,7 +19,9 @@ class Batch(TimeStampedModel):
     )
     batch_number = models.CharField(max_length=50, blank=True)
     expiry_date = models.DateField(null=True, blank=True)
-    cost_price = money()  # asosiy birlik tannarxi
+    # Asosiy birlik tannarxi — 4 xona aniqlikda: qadoq narxini birlikka bo'lganda qoldiq yo'qolmasin
+    # (10000 / 3 = 3333.3333; 3 dona × 3333.3333 → 10000.00). Summalar (total, amount) 2 xonada qoladi.
+    cost_price = money(max_digits=16, decimal_places=4)
     initial_quantity = qty()
     received_at = models.DateTimeField()
 
@@ -94,7 +96,7 @@ class StockMovement(CreatedModel):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DONE, db_index=True)
     quantity = qty()  # + kirim, − chiqim (asosiy birlikda)
     balance_after = qty()
-    cost_price = money()
+    cost_price = money(max_digits=16, decimal_places=4)  # partiyadan nusxa (birlik tannarxi)
     document_type = models.CharField(max_length=30)
     document_id = models.BigIntegerField()
     document_item_id = models.BigIntegerField(null=True, blank=True)
@@ -144,7 +146,7 @@ class InventoryItem(models.Model):
     counted_expected_quantity = qty(null=True, blank=True)
     counted_movement_id = models.BigIntegerField(null=True, blank=True)
     difference = qty(null=True, blank=True)
-    cost_price = money()
+    cost_price = money(max_digits=16, decimal_places=4)  # birlik tannarxi
     difference_amount = money(null=True, blank=True)
 
     class Meta:
@@ -193,7 +195,7 @@ class WriteOffItem(models.Model):
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name="+")
     quantity = qty()
-    cost_price = money()
+    cost_price = money(max_digits=16, decimal_places=4)  # birlik tannarxi
     total = money()
 
     class Meta:

@@ -316,8 +316,16 @@ def create_sale(*, user, shift: Shift, items, payments, customer_id=None, receip
                     f"Qarz limiti oshadi: limit {customer.debt_limit}, joriy qarz {customer.debt_balance}.",
                     code="debt_limit_exceeded",
                 )
-        if not debt_due_date and customer.default_debt_days:
-            debt_due_date = timezone.localdate() + timedelta(days=customer.default_debt_days)
+        # Muddat: chekda ko'rsatilgani > mijozning standart muddati > do'kon standarti. Muddatsiz nasiya
+        # hech qachon "muddati o'tgan" bo'lmaydi (eslatma ham, hisobot ham yo'q), shuning uchun doim qo'yiladi.
+        if debt_due_date:
+            if debt_due_date < timezone.localdate():
+                raise BusinessError("Nasiya muddati o'tgan sana bo'lishi mumkin emas.")
+        else:
+            from apps.core.models import Store
+
+            days = customer.default_debt_days or Store.load().default_debt_days
+            debt_due_date = timezone.localdate() + timedelta(days=days)
 
     products = lock_products([line.product.id for line in q.lines])
     sale = Sale.objects.create(

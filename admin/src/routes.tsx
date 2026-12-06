@@ -23,8 +23,12 @@ export interface RouteDef {
 
 export interface MenuLeaf {
   path: string
+  /** Qo'shimcha URL filtr ("?has_debt=true") — bir sahifaning filtrlangan ko'rinishi uchun. */
+  search?: string
   label: string
   perm?: Perm
+  /** Uzun guruh ichidagi kichik sarlavha (Sozlamalar). */
+  section?: string
 }
 export interface MenuGroup {
   key: string
@@ -35,18 +39,42 @@ export interface MenuGroup {
   children?: MenuLeaf[]
 }
 
+/**
+ * Menyu kundalik ish tartibida: avval sotuv va pul, keyin tovar va ombor, oxirida bir martalik sozlamalar.
+ * URL lar o'zgarmagan — eski havolalar ishlayveradi.
+ */
 export const MENU: MenuGroup[] = [
   { key: 'home', label: 'Bosh sahifa', icon: <DashboardOutlined />, path: '/' },
   {
+    key: 'sales',
+    label: 'Sotuv',
+    icon: <ShoppingCartOutlined />,
+    children: [
+      { path: '/sales/list', label: 'Cheklar', perm: 'sale.create' },
+      { path: '/sales/returns', label: 'Qaytarishlar', perm: 'sale.return' },
+      { path: '/cash/shifts', label: 'Smenalar va sverka', perm: 'report.cashier' },
+      { path: '/cash/operations', label: 'Kassa kirim/chiqim', perm: 'cash.operation' },
+    ],
+  },
+  {
+    key: 'customers',
+    label: 'Mijozlar va nasiya',
+    icon: <TeamOutlined />,
+    children: [
+      { path: '/customers/list', label: 'Mijozlar', perm: 'sale.create' },
+      { path: '/customers/list', search: '?has_debt=true', label: 'Qarzdorlar', perm: 'sale.create' },
+      { path: '/sales/list', search: '?overdue=true', label: "Muddati o'tgan nasiya", perm: 'sale.create' },
+      { path: '/customers/payments', label: "Qarz to'lovlari", perm: 'customer.payment' },
+    ],
+  },
+  {
     key: 'catalog',
-    label: 'Katalog',
+    label: 'Tovarlar',
     icon: <AppstoreOutlined />,
     children: [
       { path: '/catalog/products', label: 'Tovarlar', perm: 'product.view' },
       { path: '/catalog/categories', label: 'Kategoriyalar', perm: 'product.view' },
-      { path: '/catalog/units', label: "O'lchov birliklari", perm: 'product.view' },
-      { path: '/catalog/price-types', label: 'Narx turlari', perm: 'product.view' },
-      { path: '/catalog/scale-formats', label: 'Tarozi formatlari', perm: 'product.view' },
+      { path: '/sales/promotions', label: 'Aksiyalar', perm: 'product.view' },
     ],
   },
   {
@@ -55,10 +83,10 @@ export const MENU: MenuGroup[] = [
     icon: <InboxOutlined />,
     children: [
       { path: '/stock/balances', label: 'Qoldiqlar', perm: 'product.view' },
-      { path: '/stock/batches', label: 'Partiyalar', perm: 'report.stock' },
-      { path: '/stock/movements', label: 'Ombor harakatlari', perm: 'report.stock' },
       { path: '/stock/inventories', label: 'Inventarizatsiya', perm: 'inventory.manage' },
       { path: '/stock/write-offs', label: 'Hisobdan chiqarish', perm: 'write_off.create' },
+      { path: '/stock/batches', label: 'Partiyalar', perm: 'report.stock' },
+      { path: '/stock/movements', label: 'Ombor harakatlari', perm: 'report.stock' },
     ],
   },
   {
@@ -66,44 +94,13 @@ export const MENU: MenuGroup[] = [
     label: "Ta'minot",
     icon: <CarOutlined />,
     children: [
-      { path: '/supply/suppliers', label: "Ta'minotchilar", perm: 'purchase.create' },
       { path: '/supply/purchases', label: 'Kirimlar', perm: 'purchase.create' },
+      { path: '/supply/suppliers', label: "Ta'minotchilar", perm: 'purchase.create' },
       { path: '/supply/payments', label: "Ta'minotchiga to'lovlar", perm: 'supplier.payment' },
       { path: '/supply/returns', label: "Ta'minotchiga qaytarish", perm: 'supplier.return' },
     ],
   },
-  {
-    key: 'customers',
-    label: 'Mijozlar',
-    icon: <TeamOutlined />,
-    children: [
-      { path: '/customers/list', label: 'Mijozlar', perm: 'sale.create' },
-      { path: '/customers/payments', label: "Mijoz to'lovlari", perm: 'customer.payment' },
-    ],
-  },
-  {
-    key: 'sales',
-    label: 'Sotuv',
-    icon: <ShoppingCartOutlined />,
-    children: [
-      { path: '/sales/list', label: 'Sotuvlar', perm: 'sale.create' },
-      { path: '/sales/returns', label: 'Qaytarishlar', perm: 'sale.return' },
-      { path: '/sales/promotions', label: 'Aksiyalar', perm: 'product.view' },
-    ],
-  },
-  {
-    key: 'cash',
-    label: 'Kassa',
-    icon: <WalletOutlined />,
-    children: [
-      { path: '/cash/shifts', label: 'Smenalar', perm: 'report.cashier' },
-      { path: '/cash/expenses', label: 'Xarajatlar', perm: 'expense.manage' },
-      { path: '/cash/expense-categories', label: 'Xarajat turlari', perm: 'expense.create' },
-      { path: '/cash/operations', label: 'Kassa amaliyotlari', perm: 'cash.operation' },
-      { path: '/cash/registers', label: 'Kassalar', perm: 'shift.open' },
-      { path: '/cash/payment-methods', label: "To'lov usullari" },
-    ],
-  },
+  { key: 'expenses', label: 'Xarajatlar', icon: <WalletOutlined />, path: '/cash/expenses', perm: 'expense.manage' },
   {
     key: 'reports',
     label: 'Hisobotlar',
@@ -112,18 +109,24 @@ export const MENU: MenuGroup[] = [
       { path: '/reports/profit', label: 'Foyda', perm: 'report.profit' },
       { path: '/reports/cashiers', label: 'Kassirlar', perm: 'report.cashier' },
       { path: '/reports/abc', label: 'ABC tahlil', perm: 'report.sales' },
-      { path: '/reports/stock', label: 'Ombor', perm: 'report.stock' },
+      { path: '/reports/stock', label: 'Ombor hisoboti', perm: 'report.stock' },
     ],
   },
   {
-    key: 'system',
-    label: 'Tizim',
+    key: 'settings',
+    label: 'Sozlamalar',
     icon: <SettingOutlined />,
     children: [
-      { path: '/system/users', label: 'Foydalanuvchilar', perm: 'user.manage' },
-      { path: '/system/roles', label: 'Rollar', perm: 'user.manage' },
-      { path: '/system/settings', label: "Do'kon sozlamalari" },
-      { path: '/system/audit', label: 'Audit jurnali', perm: 'audit.view' },
+      { section: "Do'kon", path: '/system/settings', label: "Do'kon sozlamalari" },
+      { section: "Do'kon", path: '/system/users', label: 'Foydalanuvchilar', perm: 'user.manage' },
+      { section: "Do'kon", path: '/system/roles', label: 'Rollar', perm: 'user.manage' },
+      { section: "Do'kon", path: '/system/audit', label: 'Audit jurnali', perm: 'audit.view' },
+      { section: 'Kassa', path: '/cash/registers', label: 'Kassalar', perm: 'shift.open' },
+      { section: 'Kassa', path: '/cash/payment-methods', label: "To'lov usullari" },
+      { section: 'Kassa', path: '/cash/expense-categories', label: 'Xarajat turlari', perm: 'expense.create' },
+      { section: 'Tovar', path: '/catalog/units', label: "O'lchov birliklari", perm: 'product.view' },
+      { section: 'Tovar', path: '/catalog/price-types', label: 'Narx turlari', perm: 'product.view' },
+      { section: 'Tovar', path: '/catalog/scale-formats', label: 'Tarozi formatlari', perm: 'product.view' },
     ],
   },
 ]

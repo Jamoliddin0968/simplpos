@@ -76,7 +76,7 @@ Nusxalarni serverdan tashqariga ham ko'chirib turing.
 
 ## Kassa ekrani (POS)
 
-`http://localhost:5173/pos` — kassir uchun to'liq ekranli sotuv oynasi (admin panel sarlavhasidagi **Kassa (POS)** tugmasi orqali ham ochiladi). `sale.create` ruxsati kerak.
+`http://localhost:5173/pos` — kassir uchun to'liq ekranli sotuv oynasi (admin panel sarlavhasidagi **Kassaga o'tish** tugmasi orqali ham ochiladi). `sale.create` ruxsati kerak.
 Faqat sotuv ruxsatlari bor foydalanuvchi (masalan, standart **Kassir** roli) tizimga kirganda to'g'ridan-to'g'ri shu ekranga tushadi; boshqaruv ruxsatlari borlar (Admin, Menejer) — admin panel bosh sahifasiga.
 Demo kassir va chegirmani tasdiqlash PIN-kodi `backend/.env` dagi `SEED_CASHIER_*`, `SEED_ADMIN_PIN` orqali `manage.py seed` bilan yaratiladi.
 

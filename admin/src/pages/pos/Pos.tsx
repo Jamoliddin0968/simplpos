@@ -690,7 +690,19 @@ function Terminal({
       <XReportDrawer open={dialog === 'x'} shiftId={shift.id} onClose={closeDialog} />
       <HistoryDrawer open={dialog === 'history'} shiftId={shift.id} onClose={closeDialog} onShow={setReceipt} />
       <CloseShiftDialog open={dialog === 'close'} shift={shift} onClose={closeDialog} onClosed={onShiftClosed} />
-      <ReceiptModal sale={receipt} onClose={() => setReceipt(null)} />
+      <ReceiptModal
+        sale={receipt}
+        onClose={() => setReceipt(null)}
+        onNext={
+          dialog === null && markingLine === null
+            ? (c, submit) => {
+                setReceipt(null)
+                if (submit) void scan(c)
+                else setCode(c)
+              }
+            : undefined
+        }
+      />
     </div>
   )
 }
@@ -706,18 +718,53 @@ function Row({ label, children }: { label: React.ReactNode; children: React.Reac
 
 /* =============================== Yordamchi oynalar =============================== */
 
-function ReceiptModal({ sale, onClose }: { sale: Sale | null; onClose: () => void }) {
+/**
+ * Chek oynasi. Skaner "kod + Enter" yuboradi: oyna ochiq turganda kelgan belgilar yig'iladi va
+ * Enter bilan yangi chekka skan qilinadi (chop etilmaydi). Bo'sh Enter — chop etish.
+ * Qo'lda yozilsa (belgilar orasida pauza), oyna yopilib, yozilgani skan maydoniga o'tadi.
+ */
+function ReceiptModal({
+  sale,
+  onClose,
+  onNext,
+}: {
+  sale: Sale | null
+  onClose: () => void
+  /** Berilmasa (masalan, tarixdan ochilgan chek) — belgilar e'tiborsiz, Enter faqat chop etadi. */
+  onNext?: (code: string, submit: boolean) => void
+}) {
   const change = sale ? sale.payments.reduce((s, p) => s + num(p.change_amount), 0) : 0
+  const nextRef = useRef(onNext)
+  useEffect(() => {
+    nextRef.current = onNext
+  })
   useEffect(() => {
     if (!sale) return
+    let buffer = ''
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const flush = (submit: boolean) => {
+      const code = buffer
+      buffer = ''
+      clearTimeout(idle)
+      nextRef.current?.(code, submit)
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault()
-        window.print()
+        if (buffer) flush(true)
+        else window.print()
+      } else if (nextRef.current && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        buffer += e.key
+        clearTimeout(idle)
+        idle = setTimeout(() => flush(false), 300)
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      clearTimeout(idle)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [sale])
   return (
     <Modal

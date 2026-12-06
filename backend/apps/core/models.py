@@ -70,6 +70,8 @@ class Store(TimeStampedModel):
     expiry_warning_days = models.PositiveIntegerField(default=30)
     debt_reminder_days_before = models.PositiveIntegerField(default=1)
     overdue_reminder_interval_days = models.PositiveIntegerField(default=3)
+    # Chekda ham, mijozda ham muddat bo'lmasa nasiya shuncha kundan keyin muddati o'tgan hisoblanadi
+    default_debt_days = models.PositiveIntegerField(default=30)
 
     class Meta:
         verbose_name = "Do'kon sozlamalari"

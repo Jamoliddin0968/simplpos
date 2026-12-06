@@ -120,7 +120,7 @@ class SupplierReturnItem(models.Model):
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
     batch = models.ForeignKey("inventory.Batch", on_delete=models.PROTECT, related_name="+")
     base_quantity = qty()
-    cost_price = money()
+    cost_price = money(max_digits=16, decimal_places=4)  # partiyaning birlik tannarxi (4 xona)
     total = money()
 
     class Meta:

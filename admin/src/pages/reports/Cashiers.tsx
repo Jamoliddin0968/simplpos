@@ -10,11 +10,12 @@ interface Row {
   cashier_id: number
   cashier: string
   sales_count: number
-  sales_total: number
-  discount_total: number
-  average_check: number
+  // Pul qiymatlari API'dan satr ("12000.00"): yig'ish/tartiblash num() orqali
+  sales_total: string
+  discount_total: string
+  average_check: string
   cancelled_count: number
-  returns_total: number
+  returns_total: string
 }
 
 export default function Cashiers() {

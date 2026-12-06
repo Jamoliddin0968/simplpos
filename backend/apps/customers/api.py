@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import F, Min, Q, Sum
 from django.utils import timezone
 from django_filters import rest_framework as df
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from apps.cashbox.models import PaymentMethod, Shift
 from apps.core.utils import audit
 
-from . import services
+from . import notifications, services
 from .models import Customer, CustomerPayment, CustomerTransaction, NotificationLog
 from apps.sales.models import SALE_ACTIVE_STATUSES
 
@@ -133,6 +134,8 @@ class CustomerViewSet(viewsets.ModelViewSet):
         d = s.validated_data
         payment = services.receive_payment(self.get_object(), payment_method=d["payment_method"], amount=d["amount"],
                                            user=request.user, shift=d.get("shift"), note=d.get("note", ""))
+        # Mijozga "to'lov qabul qilindi" xabari — faqat to'lov bazaga yozilgach (ATOMIC_REQUESTS commit)
+        transaction.on_commit(lambda: notifications.queue_payment_received_safely(payment))
         return Response(CustomerPaymentSerializer(payment).data, status=201)
 
     @action(detail=True, methods=["post"])

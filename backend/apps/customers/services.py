@@ -9,31 +9,22 @@ from django.utils import timezone
 
 from apps.cashbox.services import lock_open_shift, require_cashier
 from apps.core.exceptions import BusinessError
+from apps.core.ledger import Ledger
 from apps.core.models import DocumentSequence
 from apps.core.utils import ZERO, D, r2
 
 from .models import Customer, CustomerPayment, CustomerTransaction, DebtAllocation
 
+ledger = Ledger(Customer, CustomerTransaction, "customer")
+
 
 def post_transaction(customer: Customer, ttype: str, amount, *, user, doc_type="", doc_id=None, note="") -> CustomerTransaction:
     """Balansni o'zgartiradi va jurnalga yozadi. Customer bloklangan bo'lishi kerak."""
-    amount = r2(amount)
-    customer.debt_balance = r2(customer.debt_balance + amount)
-    customer.save(update_fields=["debt_balance", "updated_at"])
-    return CustomerTransaction.objects.create(
-        customer=customer,
-        type=ttype,
-        amount=amount,
-        balance_after=customer.debt_balance,
-        document_type=doc_type,
-        document_id=doc_id,
-        user=user,
-        note=note,
-    )
+    return ledger.post(customer, ttype, amount, user=user, doc_type=doc_type, doc_id=doc_id, note=note)
 
 
 def lock_customer(customer_id) -> Customer:
-    return Customer.objects.select_for_update().get(pk=customer_id)
+    return ledger.lock(customer_id)
 
 
 # Chek bilan bog'lanmagan, qo'lda kiritiladigan balans yozuvlari (FIFO taqsimotida qatnashadi)
@@ -158,13 +149,7 @@ def cancel_payment(payment: CustomerPayment, *, user, reason="") -> CustomerPaym
 
 @transaction.atomic
 def adjust_balance(customer: Customer, amount, *, user, note, opening=False):
-    if r2(amount) == 0:
-        raise BusinessError("Tuzatish summasi nol bo'lmasligi kerak.")
-    customer = lock_customer(customer.pk)
-    if opening and customer.transactions.filter(type=CustomerTransaction.Type.OPENING_BALANCE).exists():
-        raise BusinessError("Boshlang'ich qoldiq allaqachon kiritilgan. O'zgartirish uchun tuzatish kiriting.")
-    ttype = CustomerTransaction.Type.OPENING_BALANCE if opening else CustomerTransaction.Type.ADJUSTMENT
-    tx = post_transaction(customer, ttype, amount, user=user, note=note)
+    customer, tx = ledger.adjust(customer, amount, user=user, note=note, opening=opening)
     # Musbat tuzatish — ochiq qarz (avans bo'lsa darhol yopiladi); manfiy — eng eski qarzlarni yopadi
     allocate_fifo(customer)
     return tx
@@ -172,20 +157,4 @@ def adjust_balance(customer: Customer, amount, *, user, note, opening=False):
 
 def statement(customer: Customer, date_from=None, date_to=None) -> dict:
     """Akt-sverka."""
-    qs = customer.transactions.all()
-    opening = ZERO
-    if date_from:
-        opening = D(qs.filter(created_at__date__lt=date_from).aggregate(s=Sum("amount"))["s"])
-        qs = qs.filter(created_at__date__gte=date_from)
-    if date_to:
-        qs = qs.filter(created_at__date__lte=date_to)
-    rows = list(qs.values("id", "created_at", "type", "amount", "balance_after", "document_type", "document_id", "note"))
-    debit = sum((r["amount"] for r in rows if r["amount"] > 0), Decimal("0"))
-    credit = sum((-r["amount"] for r in rows if r["amount"] < 0), Decimal("0"))
-    return {
-        "opening_balance": opening,
-        "debit": debit,
-        "credit": credit,
-        "closing_balance": opening + debit - credit,
-        "rows": rows,
-    }
+    return ledger.statement(customer, date_from, date_to)

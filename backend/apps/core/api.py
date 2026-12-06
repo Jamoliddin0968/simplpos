@@ -1,7 +1,7 @@
 """Do'kon sozlamalari, audit jurnali, dashboard va hisobotlar."""
 
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
@@ -13,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.utils import D, audit, r2
+from apps.core.utils import CENT, MILLI, D, audit, r2
 
 from .models import AuditLog, Store
 from apps.sales.models import SALE_ACTIVE_STATUSES
@@ -101,7 +101,7 @@ class PeriodReportSerializer(serializers.Serializer):
 
 
 class ProfitReportSerializer(PeriodReportSerializer):
-    summary = serializers.DictField(child=serializers.FloatField())
+    summary = serializers.DictField(child=serializers.DecimalField(max_digits=20, decimal_places=2))
     expenses_by_category = serializers.ListField(child=serializers.DictField())
 
 
@@ -208,12 +208,37 @@ def _profit_rows_by_day(date_from, date_to):
     return rows
 
 
+# Hisobot javobidagi miqdor kalitlari (3 xona); qolgan barcha Decimal — pul yoki foiz (2 xona)
+REPORT_QTY_KEYS = frozenset({"quantity", "stock_quantity", "min_stock", "remaining_quantity", "on_hand"})
+
+
+def report_decimals(value, key=None):
+    """Decimal qiymatlarni serializerlardagi kabi satrga aylantiradi: miqdor 3 xona, pul/foiz 2 xona.
+
+    DRF JSON enkoderi oddiy dict ichidagi Decimal'ni float qiladi (aniqlik yo'qolishi mumkin);
+    serializerlar esa Decimal'ni satr qilib qaytaradi. Butun sonlar, sanalar va None o'zgarmaydi.
+    """
+    if isinstance(value, Decimal):
+        return format(value.quantize(MILLI if key in REPORT_QTY_KEYS else CENT, rounding=ROUND_HALF_UP), "f")
+    if isinstance(value, dict):
+        return {k: report_decimals(v, k) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [report_decimals(v, key) for v in value]
+    return value
+
+
 class ReportView(APIView):
     perm: str  # har bir hisobot o'z ruxsat kodini beradi
 
     @property
     def required_perms(self):
         return {"*": self.perm}
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        # Barcha hisobotlar pul/miqdorni serializerlar bilan bir xil formatda (satr) qaytaradi
+        if 200 <= response.status_code < 300 and getattr(response, "data", None) is not None:
+            response.data = report_decimals(response.data)
+        return super().finalize_response(request, response, *args, **kwargs)
 
 
 class DashboardView(ReportView):
@@ -222,8 +247,8 @@ class DashboardView(ReportView):
     @extend_schema(responses=inline_serializer("DashboardReport", fields={
         "today": serializers.DictField(),
         "month": serializers.DictField(),
-        "today_gross_profit": serializers.FloatField(required=False),
-        "debtors_total": serializers.FloatField(),
+        "today_gross_profit": serializers.DecimalField(max_digits=20, decimal_places=2, required=False),
+        "debtors_total": serializers.DecimalField(max_digits=20, decimal_places=2),
         "debtors_count": serializers.IntegerField(),
         "overdue_count": serializers.IntegerField(),
         "low_stock_count": serializers.IntegerField(),
@@ -412,7 +437,7 @@ class StockReportView(ReportView):
     perm = "report.stock"
 
     @extend_schema(responses=inline_serializer("StockReport", fields={
-        "total_value": serializers.FloatField(allow_null=True),
+        "total_value": serializers.DecimalField(max_digits=20, decimal_places=2, allow_null=True),
         "products_in_stock": serializers.IntegerField(),
         "by_category": serializers.ListField(child=serializers.DictField()),
         "low_stock": serializers.ListField(child=serializers.DictField()),
@@ -443,7 +468,7 @@ class StockReportView(ReportView):
             # Qiymat bo'yicha tartib ham tannarx haqida ma'lumot beradi
             by_category.sort(key=lambda c: (-c["items"], c["product__category__name"] or ""))
         return Response({
-            "total_value": D(batches.aggregate(v=Sum(value_expr))["v"]) if show_cost else None,
+            "total_value": r2(D(batches.aggregate(v=Sum(value_expr))["v"])) if show_cost else None,
             "products_in_stock": Product.objects.filter(stock__quantity__gt=0).count(),
             "by_category": by_category,
             "low_stock": list(low[:500]),
@@ -529,7 +554,7 @@ class StockBalanceView(ReportView):
             "out_of_stock": qs.filter(on_hand__lte=0).count(),
             "low_stock": qs.filter(min_stock__gt=0, on_hand__lt=F("min_stock")).count(),
             "retail_value": D(totals["retail"]),
-            "cost_value": D(totals["cost"]) if show_cost else None,
+            "cost_value": r2(D(totals["cost"])) if show_cost else None,
             "by_unit": [
                 {"unit": u["unit__short_name"], "quantity": u["quantity"], "products": u["products"]} for u in by_unit
             ],

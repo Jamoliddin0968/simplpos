@@ -119,6 +119,15 @@ export default function Settings() {
               <InputNumber min={1} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
+          <Col xs={24} md={8}>
+            <Form.Item
+              name="default_debt_days"
+              label="Nasiya muddati (kun, standart)"
+              tooltip="Chekda muddat ko'rsatilmasa va mijozda alohida muddat bo'lmasa qo'llanadi"
+            >
+              <InputNumber min={0} style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
         </Row>
       </Form>
     </Page>

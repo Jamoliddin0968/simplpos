@@ -144,6 +144,27 @@ def test_cashier_report_includes_returns_by_user_without_sales(shop, admin, cash
     assert D(rows[0]["returns_total"]) == D("10000")
 
 
+def test_report_money_and_quantity_are_decimal_strings(shop, admin, cashier, cash):
+    """Hisobotlar Decimal'ni serializerlar kabi satr qilib qaytaradi (float emas): pul 2, miqdor 3 xona."""
+    sell(shop, cashier, shop["cola"], 1, [{"payment_method_id": cash.id, "amount": 12000}])
+    c = client_for(admin)
+
+    dash = c.get("/api/v1/reports/dashboard/").json()
+    for value in (dash["today"]["total"], dash["month"]["total"], dash["today_gross_profit"],
+                  dash["debtors_total"], dash["chart"][-1]["total"]):
+        assert isinstance(value, str) and len(value.split(".")[1]) == 2, value
+    assert dash["today"]["total"] == "12000.00"
+    assert isinstance(dash["today"]["count"], int) and isinstance(dash["debtors_count"], int)
+
+    profit = c.get("/api/v1/reports/profit/").json()
+    assert profit["summary"]["revenue"] == "12000.00"
+    assert all(isinstance(v, str) and len(v.split(".")[1]) == 2 for v in profit["summary"].values())
+    row = profit["rows"][0]
+    for key in ("revenue", "cost", "profit", "margin_percent"):
+        assert isinstance(row[key], str) and len(row[key].split(".")[1]) == 2, (key, row[key])
+    assert row["quantity"] == "1.000"
+
+
 # ---------------- 2. Dashboard: muddati o'tgan qarzlar ----------------
 
 
