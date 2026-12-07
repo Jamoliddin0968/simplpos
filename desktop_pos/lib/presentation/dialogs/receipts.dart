@@ -20,8 +20,10 @@ Future<void> showReceipt(BuildContext context, Json store, Json sale) {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xfffffef8),
-            border: Border.all(color: border),
+            color: Theme.of(context).colorScheme.surface,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

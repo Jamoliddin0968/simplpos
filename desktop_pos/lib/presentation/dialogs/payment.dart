@@ -36,6 +36,7 @@ class _PaymentState extends State<_Payment> {
   final given = TextEditingController();
   final amounts = <int, TextEditingController>{};
   final refs = <int, TextEditingController>{};
+  TextEditingController? activeAmount;
   DateTime? due;
   bool busy = false;
   bool terminalConfirmed = false;
@@ -139,6 +140,7 @@ class _PaymentState extends State<_Payment> {
 
   void setOnly(int id) => setState(() {
     terminalConfirmed = false;
+    activeAmount = cash?['id'] == id ? given : amounts[id];
     given.text = cash?['id'] == id ? decimal(cart.total) : '0';
     for (final entry in amounts.entries) {
       entry.value.text = entry.key == id ? decimal(cart.total) : '';
@@ -234,20 +236,32 @@ class _PaymentState extends State<_Payment> {
     Widget amountField(
       TextEditingController controller, {
       bool autofocus = false,
-    }) => input(
-      controller: controller,
-      hint: '0',
-      autofocus: autofocus && !android,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      enabled: !busy && !editingLocked,
-      change: (_) => setState(() => terminalConfirmed = false),
-      submit: (_) => submit(),
+    }) => Focus(
+      onFocusChange: (focused) {
+        if (focused) activeAmount = controller;
+      },
+      child: input(
+        controller: controller,
+        hint: '0',
+        autofocus: autofocus && !android,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        enabled: !busy && !editingLocked,
+        change: (_) => setState(() => terminalConfirmed = false),
+        submit: (_) => submit(),
+      ),
     );
     if (android) return _mobilePayment(amountField);
+    final size = MediaQuery.sizeOf(context);
+    if (size.width >= 1140 && size.height >= 650) {
+      return _desktopPayment(amountField);
+    }
     return PopScope(
       canPop: !busy,
       child: WorkDialog(
         title: const Text("To'lov"),
+        alignment: MediaQuery.sizeOf(context).width >= 1140
+            ? Alignment.centerRight
+            : null,
         content: modalBody(
           Column(
             children: [
@@ -400,6 +414,339 @@ class _PaymentState extends State<_Payment> {
         ],
       ),
     );
+  }
+
+  Widget _desktopPayment(
+    Widget Function(TextEditingController, {bool autofocus}) amountField,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final width = min(1124.0, size.width - 224);
+    final summaryWidth = width * .42;
+    final compact = size.height < 800;
+    final methods = [?cash, ...others];
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        alignment: Alignment.centerRight,
+        insetPadding: const EdgeInsets.only(left: 24, top: 24, bottom: 24),
+        contentPadding: EdgeInsets.zero,
+        backgroundColor: colors.surfaceContainerLow,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(16)),
+        ),
+        content: SizedBox(
+          width: width,
+          height: size.height - 48,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: summaryWidth,
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text("To'lov", style: TextStyle(fontSize: 26)),
+                      const SizedBox(height: 8),
+                      Text('${cart.customer?['full_name'] ?? 'Joriy chek'}'),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            for (final (index, line) in cart.lines.indexed)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 13,
+                                        backgroundColor: colors.primary,
+                                        foregroundColor: colors.onPrimary,
+                                        child: Text(
+                                          '${index + 1}',
+                                          style: const TextStyle(fontSize: 11),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: Text(line.name)),
+                                      const SizedBox(width: 8),
+                                      Text('× ${quantity(line.count)}'),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 24),
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                children: [
+                                  info(
+                                    "To'lanadi",
+                                    '${money(decimal(cart.total))} so‘m',
+                                    strong: true,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  info(
+                                    'Qaytim',
+                                    '${money(decimal(change))} so‘m',
+                                  ),
+                                  if (debt > 0)
+                                    info(
+                                      'Nasiya',
+                                      '${money(decimal(debt))} so‘m',
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            const Text('To‘lov usuli'),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final method in methods)
+                                  SizedBox(
+                                    width: (summaryWidth - 64 - 8) / 2,
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 20,
+                                        ),
+                                        backgroundColor:
+                                            (method['id'] == cash?['id']
+                                                    ? cashAmount
+                                                    : minor(
+                                                        amounts[method['id']]!
+                                                            .text,
+                                                      )) >
+                                                0
+                                            ? colors.primary
+                                            : null,
+                                        foregroundColor:
+                                            (method['id'] == cash?['id']
+                                                    ? cashAmount
+                                                    : minor(
+                                                        amounts[method['id']]!
+                                                            .text,
+                                                      )) >
+                                                0
+                                            ? colors.onPrimary
+                                            : colors.primary,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: busy
+                                          ? null
+                                          : () => setOnly(method['id'] as int),
+                                      icon: Icon(
+                                        method['type'] == 'cash'
+                                            ? Icons.payments_outlined
+                                            : Icons.credit_card_outlined,
+                                      ),
+                                      label: Text(
+                                        method['id'] == cash?['id']
+                                            ? 'Hammasi naqd'
+                                            : "Hammasi ${method['name']}",
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      action(
+                        debt > 0 ? 'Nasiya bilan yakunlash' : 'Yakunlash',
+                        busy || validation != null ? null : submit,
+                        primary: true,
+                        height: 52,
+                        keyHint: 'Enter',
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: busy ? null : () => Navigator.pop(context),
+                        child: const Text('Bekor (Esc)'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ColoredBox(
+                  color: colors.surface,
+                  child: Padding(
+                    padding: EdgeInsets.all(compact ? 20 : 32),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: compact ? 12 : 24),
+                          const Text(
+                            'To‘lov summasi',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 24),
+                          ),
+                          SizedBox(height: compact ? 12 : 20),
+                          Text(
+                            '${money(decimal(cart.total))} so‘m',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(height: compact ? 16 : 28),
+                          if (cash != null)
+                            _line(
+                              '${cash!['name']} (berilgan pul)',
+                              amountField(given, autofocus: true),
+                            ),
+                          for (final method in others)
+                            _line(
+                              '${method['name']}',
+                              _methodFields(
+                                method,
+                                amountField(amounts[method['id']]!),
+                              ),
+                            ),
+                          if (debt > 0 && cart.customer != null) ...[
+                            _line(
+                              'Nasiya muddati',
+                              action(
+                                due == null ? 'Sanani tanlang' : isoDate(due!),
+                                busy
+                                    ? null
+                                    : () async {
+                                        final today = DateUtils.dateOnly(
+                                          DateTime.now(),
+                                        );
+                                        final picked = await showDatePicker(
+                                          context: context,
+                                          initialDate: due ?? today,
+                                          firstDate: today,
+                                          lastDate: DateTime(today.year + 20),
+                                        );
+                                        if (mounted && picked != null) {
+                                          setState(() => due = picked);
+                                        }
+                                      },
+                                icon: Icons.calendar_today_outlined,
+                              ),
+                            ),
+                            info(
+                              '${cart.customer!['full_name']} · joriy qarz',
+                              money(cart.customer!['debt_balance']),
+                            ),
+                          ],
+                          if (error != null || validation != null)
+                            alert(error ?? validation!, danger: error != null),
+                          SizedBox(height: compact ? 12 : 24),
+                          Center(
+                            child: SizedBox(
+                              width: 354,
+                              child: GridView.count(
+                                crossAxisCount: 3,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                mainAxisSpacing: compact ? 10 : 16,
+                                crossAxisSpacing: 16,
+                                mainAxisExtent: compact ? 58 : 86,
+                                children: [
+                                  for (final digit in [
+                                    '1',
+                                    '2',
+                                    '3',
+                                    '4',
+                                    '5',
+                                    '6',
+                                    '7',
+                                    '8',
+                                    '9',
+                                    '.',
+                                    '0',
+                                    '⌫',
+                                  ])
+                                    FilledButton(
+                                      onPressed: busy
+                                          ? null
+                                          : () => _enterAmount(digit),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            colors.surfaceContainerHigh,
+                                        foregroundColor: colors.onSurface,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        digit,
+                                        style: const TextStyle(fontSize: 26),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _enterAmount(String digit) {
+    if (cash == null && amounts.isEmpty) {
+      return;
+    }
+    final controller =
+        activeAmount ?? (cash == null ? amounts.values.first : given);
+    final value = controller.text;
+    final selection = controller.selection;
+    final start = selection.isValid ? selection.start : value.length;
+    final end = selection.isValid ? selection.end : value.length;
+    final removeStart = digit == '⌫' && start == end
+        ? max(0, start - 1)
+        : start;
+    final replacement = digit == '⌫' ? '' : digit;
+    final updated = value.replaceRange(removeStart, end, replacement);
+    if (updated.isNotEmpty && !RegExp(r'^\d*\.?\d{0,2}$').hasMatch(updated)) {
+      return;
+    }
+    setState(() {
+      terminalConfirmed = false;
+      controller.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(
+          offset: removeStart + replacement.length,
+        ),
+      );
+    });
   }
 
   void _chooseMobile(String mode, [Json? method]) {

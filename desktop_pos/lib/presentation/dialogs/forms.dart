@@ -223,15 +223,19 @@ class _SearchResultsState extends State<SearchResults> {
   );
 }
 
-Future<Json?> findProduct(BuildContext context, Cashier register) =>
-    showDialog<Json>(
-      context: context,
-      builder: (context) => _ProductSearch(register),
-    );
+Future<Json?> findProduct(
+  BuildContext context,
+  Cashier register, {
+  Json? initialProduct,
+}) => showDialog<Json>(
+  context: context,
+  builder: (context) => _ProductSearch(register, initialProduct),
+);
 
 class _ProductSearch extends StatefulWidget {
-  const _ProductSearch(this.session);
+  const _ProductSearch(this.session, this.initialProduct);
   final Cashier session;
+  final Json? initialProduct;
   @override
   State<_ProductSearch> createState() => _ProductSearchState();
 }
@@ -240,6 +244,16 @@ class _ProductSearchState extends State<_ProductSearch> {
   Json? picked;
   bool busy = false;
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialProduct case final product?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) choose(product);
+      });
+    }
+  }
 
   void add(Json product, Json package) {
     final prices = rows(package['prices']);

@@ -3,20 +3,14 @@ import 'package:flutter/material.dart';
 
 import 'package:simplpos_cashier/core/values.dart';
 
-const ink = Color(0xff001529);
-const canvas = Color(0xffeef1f5);
-const blue = Color(0xff1677ff);
-const red = Color(0xffff4d4f);
-const border = Color(0xffd9d9d9);
-
 Widget panel(Widget child, {EdgeInsets padding = const EdgeInsets.all(16)}) =>
-    Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
+    Builder(
+      builder: (context) => Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
       ),
-      child: child,
     );
 
 /// Bounded work area for screens that contain a list or a lengthy form.
@@ -26,16 +20,23 @@ class WorkDialog extends StatelessWidget {
     required this.title,
     required this.content,
     required this.actions,
+    this.alignment,
   });
 
   final Widget title;
   final Widget content;
   final List<Widget> actions;
+  final AlignmentGeometry? alignment;
 
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform != TargetPlatform.android) {
-      return AlertDialog(title: title, content: content, actions: actions);
+      return AlertDialog(
+        title: title,
+        content: content,
+        actions: actions,
+        alignment: alignment,
+      );
     }
     return Scaffold(
       appBar: AppBar(
@@ -97,57 +98,58 @@ Widget action(
   bool primary = false,
   bool danger = false,
   double? height,
-}) {
-  final child = Row(
-    mainAxisSize: MainAxisSize.min,
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 7)],
-      Flexible(child: Text(label, textAlign: TextAlign.center)),
-      if (keyHint != null) ...[
-        const SizedBox(width: 7),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-          decoration: BoxDecoration(
-            color: primary ? Colors.white24 : const Color(0xfff5f5f5),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: Colors.black26),
+}) => Builder(
+  builder: (context) {
+    final colors = Theme.of(context).colorScheme;
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 7)],
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        if (keyHint != null) ...[
+          const SizedBox(width: 7),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: (primary ? colors.onPrimary : colors.outline).withValues(
+                  alpha: 0.45,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              child: Text(keyHint, style: const TextStyle(fontSize: 11)),
+            ),
           ),
-          child: Text(keyHint, style: const TextStyle(fontSize: 11)),
-        ),
+        ],
       ],
-    ],
-  );
-  final style = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(0, height ?? 32)),
-    padding: const WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    ),
-    foregroundColor: !primary && !danger
-        ? null
-        : WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.disabled)
-                ? null
-                : (primary ? Colors.white : red),
-          ),
-    backgroundColor: WidgetStateProperty.resolveWith(
-      (states) => states.contains(WidgetState.disabled)
-          ? null
-          : primary
-          ? (danger ? red : blue)
-          : Colors.white,
-    ),
-    side: primary
-        ? null
-        : WidgetStatePropertyAll(BorderSide(color: danger ? red : border)),
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-    ),
-  );
-  return primary
-      ? FilledButton(onPressed: callback, style: style, child: child)
-      : OutlinedButton(onPressed: callback, style: style, child: child);
-}
+    );
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 7);
+    final minimumSize = Size(0, height ?? 36);
+    return primary
+        ? FilledButton(
+            onPressed: callback,
+            style: FilledButton.styleFrom(
+              minimumSize: minimumSize,
+              padding: padding,
+              foregroundColor: danger ? colors.onError : null,
+              backgroundColor: danger ? colors.error : null,
+            ),
+            child: child,
+          )
+        : OutlinedButton(
+            onPressed: callback,
+            style: OutlinedButton.styleFrom(
+              minimumSize: minimumSize,
+              padding: padding,
+              foregroundColor: danger ? colors.error : null,
+            ),
+            child: child,
+          );
+  },
+);
 
 Widget input({
   String? initial,
@@ -277,17 +279,24 @@ Future<bool> confirm(BuildContext context, String title, String button) async =>
     ) ??
     false;
 
-Widget alert(String message, {bool danger = false}) => Container(
-  width: double.infinity,
-  padding: const EdgeInsets.all(10),
-  decoration: BoxDecoration(
-    color: danger ? const Color(0xfffff2f0) : const Color(0xfffffbe6),
-    border: Border.all(
-      color: danger ? const Color(0xffffccc7) : const Color(0xffffe58f),
-    ),
-    borderRadius: BorderRadius.circular(6),
-  ),
-  child: Text(message),
+Widget alert(String message, {bool danger = false}) => Builder(
+  builder: (context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: danger ? colors.errorContainer : colors.tertiaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        message,
+        style: TextStyle(
+          color: danger ? colors.onErrorContainer : colors.onTertiaryContainer,
+        ),
+      ),
+    );
+  },
 );
 
 Widget modalBody(Widget child, {double width = 520}) => SizedBox(

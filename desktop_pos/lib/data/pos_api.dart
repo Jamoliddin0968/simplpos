@@ -42,13 +42,23 @@ class PosApi {
 
   Future<Json> product(Object? id) async => map(await get('products/$id/'));
 
-  Future<List<Json>> searchProducts(String search) async => rows(
-    await get('products/', {
+  Future<List<Json>> searchProducts(String search) async =>
+      (await searchProductPage(search)).items;
+
+  Future<({List<Json> items, bool hasNext})> searchProductPage(
+    String search, {
+    Object? category,
+    int page = 1,
+  }) async {
+    final response = await get('products/', {
       'search': search,
       'is_active': true,
+      'category': ?category,
       'page_size': 30,
-    }),
-  );
+      'page': page,
+    });
+    return (items: rows(response), hasNext: map(response)['next'] != null);
+  }
 
   Future<List<Json>> searchCustomers(
     String search, {

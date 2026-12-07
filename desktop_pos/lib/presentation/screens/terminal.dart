@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'camera_scan.dart';
+import 'desktop_catalog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:simplpos_cashier/core/values.dart';
@@ -149,8 +150,8 @@ class _TerminalState extends ConsumerState<Terminal> {
     if (mounted) await add(product);
   });
 
-  Future<void> search() => wrap(() async {
-    final picked = await findProduct(context, s);
+  Future<void> search([Json? product]) => wrap(() async {
+    final picked = await findProduct(context, s, initialProduct: product);
     if (picked != null && mounted) await add(picked);
   });
 
@@ -208,6 +209,7 @@ class _TerminalState extends ConsumerState<Terminal> {
   Widget build(BuildContext context) {
     ref.watch(checkoutProvider(widget.scope));
     if (android) return _mobile();
+    if (MediaQuery.sizeOf(context).width >= 1140) return _wideDesktop();
     return Scaffold(
       body: Column(
         children: [
@@ -230,6 +232,191 @@ class _TerminalState extends ConsumerState<Terminal> {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wideDesktop() {
+    final catalog = s.can('product.view');
+    return Scaffold(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 171, child: _desktopSidebar()),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(37, 24, 52, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Sotuv',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                      Text(
+                        "${s.user?['full_name'] ?? s.user?['username'] ?? ''}",
+                        style: TextStyle(color: _colors.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _header(desktopSidebar: true),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 668,
+                          child: Column(
+                            children: [
+                              _scannerToolbar(),
+                              const SizedBox(height: 16),
+                              Expanded(
+                                child: catalog
+                                    ? DesktopCatalog(
+                                        api: s.api,
+                                        onProduct: search,
+                                        enabled: !busy,
+                                      )
+                                    : panel(_table(), padding: EdgeInsets.zero),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 38),
+                        Expanded(
+                          flex: 474,
+                          child: panel(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: _right(
+                                    showPay: false,
+                                    cartCards: catalog,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                _desktopPayButton(),
+                              ],
+                            ),
+                            padding: const EdgeInsets.all(26),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopSidebar() {
+    Widget item(
+      String label,
+      IconData icon,
+      VoidCallback? onTap, {
+      bool active = false,
+    }) => Padding(
+      padding: const EdgeInsets.fromLTRB(26, 0, 26, 12),
+      child: Semantics(
+        selected: active,
+        button: true,
+        child: Material(
+          color: active ? _colors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 78,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: active
+                        ? _colors.onPrimary
+                        : _colors.primaryContainer,
+                    foregroundColor: _colors.primary,
+                    child: Icon(icon, size: 17),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: active ? _colors.onPrimary : _colors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Material(
+      color: _colors.surfaceContainerLow,
+      borderRadius: const BorderRadius.horizontal(right: Radius.circular(28)),
+      child: Column(
+        children: [
+          const SizedBox(height: 28),
+          Text(
+            'SimplPOS',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: _colors.primary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 28),
+          Expanded(
+            child: ListView(
+              children: [
+                if (widget.onManagement case final open?)
+                  item(
+                    'Boshqaruv',
+                    Icons.dashboard_outlined,
+                    busy ||
+                            cart.lines.isNotEmpty ||
+                            cart.pendingPayment.isNotEmpty
+                        ? null
+                        : open,
+                  ),
+                item(
+                  'Sotuv',
+                  Icons.point_of_sale_outlined,
+                  focusScanner,
+                  active: true,
+                ),
+                item(
+                  'Cheklar',
+                  Icons.receipt_long_outlined,
+                  busy ? null : () => wrap(() => history(context, s)),
+                ),
+                item(
+                  'X-hisobot',
+                  Icons.description_outlined,
+                  busy ? null : () => wrap(() => shiftReport(context, s)),
+                ),
+              ],
+            ),
+          ),
+          item(
+            'Chiqish',
+            Icons.logout,
+            busy ? null : widget.onSignOut ?? s.signOut,
+          ),
+          const SizedBox(height: 14),
         ],
       ),
     );
@@ -337,6 +524,7 @@ class _TerminalState extends ConsumerState<Terminal> {
                 controller: scanField,
                 focus: scanner,
                 hint: 'Shtrix-kod',
+                icon: Icons.qr_code_scanner,
                 enabled: !editingDisabled,
                 submit: scan,
               ),
@@ -372,25 +560,41 @@ class _TerminalState extends ConsumerState<Terminal> {
               ),
             Expanded(
               child: cart.lines.isEmpty
-                  ? const Center(
-                      child: Text('Tovarni skanerlang yoki qidiring'),
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.shopping_basket_outlined,
+                            size: 40,
+                            color: _colors.primary,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text('Tovarni skanerlang yoki qidiring'),
+                        ],
+                      ),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: cart.lines.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
                       itemBuilder: (context, index) {
                         final line = cart.lines[index];
                         return ListTile(
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding: const EdgeInsets.only(
+                            left: 12,
+                            right: 4,
+                          ),
+                          tileColor: _colors.surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           key: ObjectKey(line),
                           title: Text(line.name),
                           subtitle: Text(
                             '${quantity(line.count)} ${line.package} × ${money(line.item['unit_price'])} so‘m',
                           ),
-                          onTap: editingDisabled
-                              ? null
-                              : () => _editMobileLine(line),
+                          onTap: editingDisabled ? null : () => _editLine(line),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -515,7 +719,7 @@ class _TerminalState extends ConsumerState<Terminal> {
     );
   }
 
-  Future<void> _editMobileLine(CartLine line) => wrap(() async {
+  Future<void> _editLine(CartLine line) => wrap(() async {
     var count = quantity(line.count);
     var discount = decimal(line.discount);
     final canDiscount =
@@ -562,8 +766,16 @@ class _TerminalState extends ConsumerState<Terminal> {
           run();
         };
 
-  Widget _header({VoidCallback? afterClose}) => Container(
-    color: ink,
+  ColorScheme get _colors => Theme.of(context).colorScheme;
+
+  Widget _header({
+    VoidCallback? afterClose,
+    bool desktopSidebar = false,
+  }) => Container(
+    decoration: BoxDecoration(
+      color: _colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(desktopSidebar ? 12 : 0),
+    ),
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     child: Wrap(
@@ -578,8 +790,8 @@ class _TerminalState extends ConsumerState<Terminal> {
           children: [
             Text(
               '▦  ${s.store['name'] ?? 'POS'}',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: _colors.onSurface,
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
               ),
@@ -592,7 +804,7 @@ class _TerminalState extends ConsumerState<Terminal> {
             ),
             Text(
               'Smena #${s.shiftId} · ${timeText(s.shift?['opened_at'])}',
-              style: const TextStyle(color: Colors.white70),
+              style: TextStyle(color: _colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -601,7 +813,8 @@ class _TerminalState extends ConsumerState<Terminal> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (widget.onManagement case final open? when !android)
+            if (widget.onManagement case final open?
+                when !android && !desktopSidebar)
               action(
                 'Boshqaruv',
                 busy || cart.lines.isNotEmpty || cart.pendingPayment.isNotEmpty
@@ -609,16 +822,17 @@ class _TerminalState extends ConsumerState<Terminal> {
                     : open,
                 icon: Icons.dashboard_outlined,
               ),
-            action(
-              'Cheklar',
-              busy
-                  ? null
-                  : _menuAction(
-                      afterClose,
-                      () => wrap(() => history(context, s)),
-                    ),
-              icon: Icons.history,
-            ),
+            if (!desktopSidebar)
+              action(
+                'Cheklar',
+                busy
+                    ? null
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() => history(context, s)),
+                      ),
+                icon: Icons.history,
+              ),
             if (s.can('sale.return'))
               action(
                 'Qaytarish',
@@ -663,16 +877,17 @@ class _TerminalState extends ConsumerState<Terminal> {
                       ),
                 icon: Icons.attach_money,
               ),
-            action(
-              'X-hisobot',
-              busy
-                  ? null
-                  : _menuAction(
-                      afterClose,
-                      () => wrap(() => shiftReport(context, s)),
-                    ),
-              icon: Icons.description_outlined,
-            ),
+            if (!desktopSidebar)
+              action(
+                'X-hisobot',
+                busy
+                    ? null
+                    : _menuAction(
+                        afterClose,
+                        () => wrap(() => shiftReport(context, s)),
+                      ),
+                icon: Icons.description_outlined,
+              ),
             if (s.can('shift.close'))
               action(
                 'Smenani yopish',
@@ -685,17 +900,19 @@ class _TerminalState extends ConsumerState<Terminal> {
                 icon: Icons.lock_outline,
                 danger: true,
               ),
-            Text(
-              '${s.user!['full_name']?.toString().isNotEmpty == true ? s.user!['full_name'] : s.user!['username']}',
-              style: const TextStyle(color: Colors.white70),
-            ),
-            IconButton(
-              onPressed: busy
-                  ? null
-                  : _menuAction(afterClose, widget.onSignOut ?? s.signOut),
-              icon: const Icon(Icons.logout, color: Colors.white),
-              tooltip: 'Chiqish',
-            ),
+            if (!desktopSidebar)
+              Text(
+                '${s.user!['full_name']?.toString().isNotEmpty == true ? s.user!['full_name'] : s.user!['username']}',
+                style: TextStyle(color: _colors.onSurfaceVariant),
+              ),
+            if (!desktopSidebar)
+              IconButton(
+                onPressed: busy
+                    ? null
+                    : _menuAction(afterClose, widget.onSignOut ?? s.signOut),
+                icon: Icon(Icons.logout, color: _colors.onSurfaceVariant),
+                tooltip: 'Chiqish',
+              ),
           ],
         ),
       ],
@@ -704,30 +921,32 @@ class _TerminalState extends ConsumerState<Terminal> {
 
   Widget _left() => Column(
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: input(
-              controller: scanField,
-              focus: scanner,
-              hint: 'Shtrix-kodni skanerlang yoki kiriting, Enter',
-              icon: Icons.qr_code_scanner,
-              enabled: !busy,
-              submit: scan,
-            ),
-          ),
-          const SizedBox(width: 8),
-          action(
-            'Qidirish',
-            busy ? null : search,
-            icon: Icons.search,
-            keyHint: 'F2',
-            height: 44,
-          ),
-        ],
-      ),
+      _scannerToolbar(),
       const SizedBox(height: 12),
       Expanded(child: panel(_table(), padding: EdgeInsets.zero)),
+    ],
+  );
+
+  Widget _scannerToolbar() => Row(
+    children: [
+      Expanded(
+        child: input(
+          controller: scanField,
+          focus: scanner,
+          hint: 'Shtrix-kodni skanerlang yoki kiriting, Enter',
+          icon: Icons.qr_code_scanner,
+          enabled: !busy,
+          submit: scan,
+        ),
+      ),
+      const SizedBox(width: 8),
+      action(
+        'Qidirish',
+        busy ? null : search,
+        icon: Icons.search,
+        keyHint: 'F2',
+        height: 44,
+      ),
     ],
   );
 
@@ -743,7 +962,7 @@ class _TerminalState extends ConsumerState<Terminal> {
           child: Column(
             children: [
               Container(
-                color: const Color(0xfffafafa),
+                color: _colors.surfaceContainerHigh,
                 child: _cells(
                   [
                     const Text('#'),
@@ -760,10 +979,10 @@ class _TerminalState extends ConsumerState<Terminal> {
               ),
               Expanded(
                 child: cart.lines.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'Savat bo‘sh',
-                          style: TextStyle(color: Colors.black45),
+                          style: TextStyle(color: _colors.onSurfaceVariant),
                         ),
                       )
                     : ListView.separated(
@@ -779,8 +998,8 @@ class _TerminalState extends ConsumerState<Terminal> {
                           return ColoredBox(
                             key: ObjectKey(line),
                             color: identical(selected, line)
-                                ? const Color(0xffe6f4ff)
-                                : Colors.white,
+                                ? _colors.primaryContainer
+                                : _colors.surfaceContainerLow,
                             child: InkWell(
                               onTap: () => setState(() => selected = line),
                               child: _cells([
@@ -796,8 +1015,8 @@ class _TerminalState extends ConsumerState<Terminal> {
                                     ),
                                     Text(
                                       line.package,
-                                      style: const TextStyle(
-                                        color: Colors.black54,
+                                      style: TextStyle(
+                                        color: _colors.onSurfaceVariant,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -849,7 +1068,7 @@ class _TerminalState extends ConsumerState<Terminal> {
                                 IconButton(
                                   onPressed: busy ? null : () => remove(line),
                                   tooltip: 'O‘chirish',
-                                  color: red,
+                                  color: _colors.error,
                                   icon: const Icon(
                                     Icons.delete_outline,
                                     size: 18,
@@ -896,8 +1115,88 @@ class _TerminalState extends ConsumerState<Terminal> {
         : wrapped;
   }
 
-  Widget _right({bool showPay = true}) => ListView(
+  Widget _cartCards() {
+    final quotes = rows(cart.quote?['lines']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Joriy chek', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        if (cart.lines.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('Savat bo‘sh'),
+          )
+        else
+          for (final (index, line) in cart.lines.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: identical(selected, line)
+                    ? _colors.primaryContainer
+                    : _colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+                child: ListTile(
+                  key: ObjectKey(line),
+                  leading: CircleAvatar(
+                    radius: 13,
+                    backgroundColor: _colors.primary,
+                    foregroundColor: _colors.onPrimary,
+                    child: Text(
+                      '${index + 1}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  title: Text(line.name),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${quantity(line.count)} ${line.package}'),
+                      if (line.marked)
+                        TextButton(
+                          onPressed: busy ? null : () => wrap(() => mark(line)),
+                          child: Text(
+                            'Markirovka ${line.marks.length} / ${line.count.round()}',
+                          ),
+                        ),
+                    ],
+                  ),
+                  onTap: busy
+                      ? null
+                      : () {
+                          setState(() => selected = line);
+                          _editLine(line);
+                        },
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        money(
+                          (quotes.length == cart.lines.length
+                                  ? quotes[index]['total']
+                                  : null) ??
+                              (number(line.item['unit_price']) * line.count),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: busy ? null : () => remove(line),
+                        tooltip: 'O‘chirish',
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _right({bool showPay = true, bool cartCards = false}) => ListView(
+    padding: EdgeInsets.zero,
     children: [
+      if (cartCards) _cartCards(),
       panel(
         cart.customer == null
             ? action(
@@ -938,18 +1237,26 @@ class _TerminalState extends ConsumerState<Terminal> {
               ),
       ),
       const SizedBox(height: 12),
-      panel(
-        Column(
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cartCards
+              ? _colors.surfaceContainerHigh
+              : _colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
           children: [
             info(
               'Pozitsiyalar',
               '${cart.lines.length} ta · ${quantity(cart.lines.fold<num>(0, (n, l) => n + (l.weighted ? 1 : l.count)))}',
             ),
             info('Oraliq summa', money(cart.quote?['subtotal'])),
-            info(
-              'Aksiya va chegirmalar',
-              '−${money(cart.quote?['items_discount'])}',
-            ),
+            if (!cartCards || minor(cart.quote?['items_discount']) != 0)
+              info(
+                'Aksiya va chegirmalar',
+                '−${money(cart.quote?['items_discount'])}',
+              ),
             if (cart.quote?['receipt_promotion'] != null)
               info(
                 'Aksiya: ${cart.quote!['receipt_promotion']}',
@@ -981,11 +1288,7 @@ class _TerminalState extends ConsumerState<Terminal> {
               children: [
                 const Text(
                   'JAMI',
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: Colors.black54,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 if (cart.quoting && cart.quote == null)
                   const SizedBox.square(
@@ -1011,7 +1314,7 @@ class _TerminalState extends ConsumerState<Terminal> {
                   Expanded(
                     child: Text(
                       'Chegirma tasdiqlandi: ${cart.approver!['approver_username']}',
-                      style: const TextStyle(color: Colors.green),
+                      style: TextStyle(color: _colors.tertiary),
                     ),
                   ),
                   IconButton(
@@ -1036,18 +1339,7 @@ class _TerminalState extends ConsumerState<Terminal> {
         ),
       ),
       const SizedBox(height: 12),
-      if (showPay)
-        action(
-          "To'lash",
-          busy ||
-                  cart.lines.isEmpty ||
-                  cart.error != null && !cart.needsApproval
-              ? null
-              : pay,
-          primary: true,
-          keyHint: 'F9',
-          height: 64,
-        ),
+      if (showPay) _desktopPayButton(),
       const SizedBox(height: 8),
       action(
         'Chekni tozalash',
@@ -1069,11 +1361,21 @@ class _TerminalState extends ConsumerState<Terminal> {
       ),
       const SizedBox(height: 10),
       if (showPay)
-        const Text(
+        Text(
           'F2 — Qidirish · F4 — Mijoz · F8 — Qaytarish · F9 — To‘lash · Del — Qatorni o‘chirish',
-          style: TextStyle(fontSize: 12, color: Colors.black45),
+          style: TextStyle(fontSize: 12, color: _colors.onSurfaceVariant),
         ),
     ],
+  );
+
+  Widget _desktopPayButton() => action(
+    "To'lash",
+    busy || cart.lines.isEmpty || cart.error != null && !cart.needsApproval
+        ? null
+        : pay,
+    primary: true,
+    keyHint: 'F9',
+    height: 58,
   );
 
   late final TextEditingController _receiptField;

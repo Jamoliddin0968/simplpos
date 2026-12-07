@@ -163,43 +163,159 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
       );
 
   Widget signInScreen() {
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xffe8f0fe), Color(0xfff3f5f8)],
-          ),
+    final loginInput = input(
+      label: android ? 'Login' : null,
+      hint: android ? null : 'Loginni kiriting',
+      autofocus: !android,
+      icon: android ? Icons.person_outline : null,
+      enabled: !busy,
+      change: (value) => login = value,
+    );
+    final passwordInput = input(
+      label: android ? 'Parol' : null,
+      hint: android ? null : 'Parolni kiriting',
+      secret: true,
+      icon: android ? Icons.lock_outline : null,
+      enabled: !busy,
+      change: (value) => password = value,
+      submit: (_) => loginNow(),
+    );
+    final settings = <Widget>[
+      if (update case final available?) updateButton(available),
+      if (!localServiceBuild)
+        TextButton(
+          onPressed: busy ? null : config,
+          child: const Text('Server sozlamalari'),
         ),
-        child: card(android ? 'SimplPOS' : 'POS Admin', [
-          input(
-            label: 'Login',
-            autofocus: !android,
-            icon: Icons.person_outline,
-            enabled: !busy,
-            change: (v) => login = v,
-          ),
+    ];
+
+    if (android) {
+      return Scaffold(
+        body: card('SimplPOS', [
+          loginInput,
           const SizedBox(height: 12),
-          input(
-            label: 'Parol',
-            secret: true,
-            icon: Icons.lock_outline,
-            enabled: !busy,
-            change: (v) => password = v,
-            submit: (_) => loginNow(),
-          ),
+          passwordInput,
           const SizedBox(height: 16),
           action('Kirish', busy ? null : loginNow, primary: true, height: 40),
-          if (update case final available?) updateButton(available),
-          if (!localServiceBuild) ...[
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: busy ? null : config,
-              child: const Text('Server sozlamalari'),
-            ),
-          ],
+          if (settings.isNotEmpty) const SizedBox(height: 10),
+          ...settings,
         ], width: 360),
+      );
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide.none,
+    );
+    Widget field(String label, Widget control) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Theme(
+          data: theme.copyWith(
+            inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+              fillColor: colors.surfaceContainerHigh,
+              constraints: const BoxConstraints(minHeight: 64),
+              contentPadding: const EdgeInsets.all(22),
+              border: border,
+              enabledBorder: border,
+            ),
+          ),
+          child: control,
+        ),
+      ],
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final spacious = box.maxHeight >= 780 && box.maxWidth >= 850;
+            final verticalScale = (box.maxHeight / 1080).clamp(0.62, 1.0);
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                spacious ? 76 * verticalScale : 24,
+                20,
+                24,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 758),
+                  child: Column(
+                    children: [
+                      Text(
+                        'SimplPOS',
+                        style: theme.textTheme.displayMedium?.copyWith(
+                          color: colors.primary,
+                          fontSize: spacious ? 54 : 40,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: spacious ? 104 * verticalScale : 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Material(
+                          color: colors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(
+                            spacious ? 50 : 24,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: spacious ? 114 : 24,
+                              vertical: spacious ? 76 * verticalScale : 20,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Tizimga kirish',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.headlineLarge
+                                      ?.copyWith(fontSize: spacious ? 44 : 30),
+                                ),
+                                SizedBox(height: 24 * verticalScale),
+                                Text(
+                                  'Davom etish uchun login va parolni kiriting',
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                                SizedBox(
+                                  height: spacious ? 52 * verticalScale : 14,
+                                ),
+                                field('Login', loginInput),
+                                SizedBox(
+                                  height: spacious ? 28 * verticalScale : 10,
+                                ),
+                                field('Parol', passwordInput),
+                                SizedBox(height: 32 * verticalScale),
+                                Center(
+                                  child: SizedBox(
+                                    width: 144,
+                                    child: action(
+                                      'Kirish',
+                                      busy ? null : loginNow,
+                                      primary: true,
+                                      height: 64,
+                                    ),
+                                  ),
+                                ),
+                                if (settings.isNotEmpty)
+                                  Center(child: Wrap(children: settings)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
