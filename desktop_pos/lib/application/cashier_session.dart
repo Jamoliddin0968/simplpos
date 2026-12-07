@@ -40,18 +40,30 @@ class Cashier extends ChangeNotifier {
     'report.profit',
     'report.cashier',
     'sale.view_all',
+    'product.view',
     'product.manage',
     'purchase.create',
+    'supplier.payment',
+    'supplier.return',
+    'settings.manage',
+    'user.manage',
+    'role.manage',
+    'audit.view',
+    'cashbox.manage',
+    'cash.operation',
+    'expense.create',
+    'expense.manage',
     'inventory.manage',
     'write_off.create',
     'customer.manage',
+    'customer.payment',
     'report.stock',
   ].any(can);
 
   int get shiftId => shift?['id'] as int? ?? 0;
   bool get active =>
       shift != null && map(shift?['active_cashier'])['id'] == user?['id'];
-  String get _registerKey => 'register:${api.base}:${user?['id']}';
+  String get _registerKey => 'register:${api.shopScope}:${user?['id']}';
 
   Future<void> configure(String url) async {
     final normalized = PosApi.parseBase(url).toString();

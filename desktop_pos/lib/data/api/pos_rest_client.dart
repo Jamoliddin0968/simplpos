@@ -94,4 +94,11 @@ abstract class PosRestClient {
     @Path('route') String route,
     @Body() dynamic body,
   );
+
+  @DELETE('{route}')
+  @DioResponseType(ResponseType.plain)
+  Future<dynamic> delete(
+    @Header('Authorization') String? token,
+    @Path('route') String route,
+  );
 }

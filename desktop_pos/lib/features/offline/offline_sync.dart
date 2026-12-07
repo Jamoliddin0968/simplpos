@@ -8,7 +8,7 @@ class OfflineSync {
   final OfflineStore store;
 
   Future<void> activate(PosApi api, int cashier, int shift) async {
-    final lease = await store.prepare(api.base.toString(), cashier, shift);
+    final lease = await store.prepare(api.shopScope, cashier, shift);
     if (lease['snapshot'] != null) return;
     final Json snapshot;
     try {
@@ -28,7 +28,7 @@ class OfflineSync {
 
   Future<void> upload(PosApi api) async {
     final lease = await store.state();
-    if (lease == null || lease['server'] != api.base.toString()) {
+    if (lease == null || lease['server'] != api.shopScope) {
       throw const PosError('Oflayn smena serveri mos kelmadi.');
     }
     for (final operation in await store.pending()) {

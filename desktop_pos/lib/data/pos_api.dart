@@ -34,18 +34,31 @@ class PosApi {
   late final PosRestClient _rest;
   String? _access;
   String? _refresh;
+  String? _shopCode;
+  String? get shopCode => _shopCode;
+  String get shopScope => _shopCode == null ? '$base' : '$base#$_shopCode';
   Future<Json> scanProduct(String code, Object? customerId) async =>
       map(await get('products/scan/', {'code': code, 'customer': customerId}));
 
   Future<Json> product(Object? id) async => map(await get('products/$id/'));
 
-  Future<List<Json>> searchProducts(String search) async => rows(
-    await get('products/', {
+  Future<List<Json>> searchProducts(String search) async =>
+      (await searchProductPage(search)).items;
+
+  Future<({List<Json> items, bool hasNext})> searchProductPage(
+    String search, {
+    Object? category,
+    int page = 1,
+  }) async {
+    final response = await get('products/', {
       'search': search,
       'is_active': true,
+      'category': ?category,
       'page_size': 30,
-    }),
-  );
+      'page': page,
+    });
+    return (items: rows(response), hasNext: map(response)['next'] != null);
+  }
 
   Future<List<Json>> searchCustomers(
     String search, {
@@ -139,7 +152,7 @@ class PosApi {
   Future<void> countInventory(
     int inventoryId,
     int itemId,
-    String quantity,
+    String? quantity,
   ) async {
     await _authorized(
       (token) => _rest.countInventory(token, inventoryId, [
@@ -177,6 +190,8 @@ class PosApi {
   }
 
   Future<Json> login(String username, String password) async {
+    _shopCode = null;
+    _dio.options.headers.remove('X-Shop');
     final result = await _call(
       () => _rest.login(LoginRequest(username, password)),
     );
@@ -185,7 +200,13 @@ class PosApi {
     if (_access == null) {
       throw const PosError('Server kirish tokenini qaytarmadi.');
     }
-    return result.user ?? {};
+    final user = result.user ?? <String, dynamic>{};
+    final code = map(user['shop'])['code'];
+    if (code is String && code.isNotEmpty) {
+      _shopCode = code;
+      _dio.options.headers['X-Shop'] = code;
+    }
+    return user;
   }
 
   Future<Object?> get(String path, [Map<String, Object?> query = const {}]) =>
@@ -225,6 +246,7 @@ class PosApi {
         'GET' => _rest.get(token, path, params),
         'POST' => _rest.post(token, path, body),
         'PATCH' => _rest.patch(token, path, body),
+        'DELETE' => _rest.delete(token, path),
         _ => throw ArgumentError.value(
           method,
           'method',

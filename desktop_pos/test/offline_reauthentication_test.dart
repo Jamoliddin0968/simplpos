@@ -77,6 +77,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Sut · dona'));
+      await tester.pumpAndSettle();
+      final payment = find.text('Naqd sotuvni saqlash');
+      expect(payment.hitTestable(), findsOneWidget);
+      expect(find.text('Jami: 11 000 so‘m'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kamaytirish'));
+      await tester.pumpAndSettle();
+      expect(payment, findsNothing);
       await tester.tap(find.byTooltip('Sotuvlarni yuborish'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Sotuvlarni yuborish uchun kiring'), findsOneWidget);

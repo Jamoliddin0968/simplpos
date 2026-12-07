@@ -39,7 +39,7 @@ Future<void> start(WidgetTester tester, MockAdapter adapter) async {
 
 void main() {
   testWidgets(
-    'Android manager can view reports and create a product without a shift',
+    'Manager can view reports and create a product without a shift',
     (tester) async {
       final visited = <String>[];
       Json? created;
@@ -121,7 +121,11 @@ void main() {
       expect(visited, isNot(contains('/api/v1/cash-registers/')));
       expect(tester.takeException(), isNull);
     },
-    variant: android,
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
   );
 
   testWidgets(
@@ -191,6 +195,10 @@ void main() {
       await tester.pumpAndSettle();
       final scan = find.byType(TextField).first;
       await tester.enterText(scan, '47800001');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.resetViewInsets();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
@@ -202,7 +210,7 @@ void main() {
       expect(tester.takeException(), isNull);
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Hammasi Karta'));
+      await tester.tap(find.text('Bank terminali · Karta'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yakunlash'), warnIfMissed: false);
       await tester.pumpAndSettle();

@@ -211,13 +211,15 @@ void main() {
     testWidgets(
       'cashier uses POS screens and closes shift at ${width.toInt()} px ($payment)',
       (tester) async {
-        tester.view.physicalSize = Size(width, 900);
+        tester.view.physicalSize = Size(width, payment == 'mixed' ? 720 : 900);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
         Json? checkout;
+        final desktopCatalog = width == 1440;
+        final productQueries = <Map<String, String>>[];
         final requests = <String, Json>{};
         const report = {
           'shift_id': 2,
@@ -233,6 +235,9 @@ void main() {
           'https://example.com',
           adapter: MockAdapter((request, body) async {
             final path = request.uri.path;
+            if (path == '/api/v1/products/') {
+              productQueries.add(request.uri.queryParameters);
+            }
             if (path == '/api/v1/sales/quote/') {
               final payload = map(jsonDecode(body));
               if (minor(payload['receipt_discount']) > 0 &&
@@ -250,6 +255,7 @@ void main() {
                     'permissions': [
                       ...user['permissions'] as List<String>,
                       'sale.discount',
+                      if (desktopCatalog) 'product.view',
                     ],
                 },
               },
@@ -296,9 +302,17 @@ void main() {
                   {'total': '12000', 'unit_price': '12000'},
                 ],
               },
-              '/api/v1/products/' => [
-                {'id': 8, 'name': 'Marked product'},
+              '/api/v1/categories/' => [
+                {'id': 21, 'name': 'Oziq-ovqat'},
               ],
+              '/api/v1/products/' => {
+                if (desktopCatalog &&
+                    request.uri.queryParameters['page'] == '1')
+                  'next': '?page=2',
+                'results': [
+                  {'id': 8, 'name': 'Marked product', 'retail_price': '12000'},
+                ],
+              },
               '/api/v1/products/8/' => {
                 'id': 8,
                 'name': 'Marked product',
@@ -408,11 +422,30 @@ void main() {
         expect(find.text('Kassani tanlang'), findsOneWidget);
         await tap('1-kassa');
         await tap('Smenani ochish');
+        await tap('Boshqaruv');
+        expect(find.text('Boshqaruv'), findsOneWidget);
+        await tap('Kassa');
+        expect(find.text('Cheklar'), findsOneWidget);
 
-        await tester.sendKeyEvent(LogicalKeyboardKey.f2);
-        await tester.pumpAndSettle();
-        expect(find.text('Tovar qidirish (F2)'), findsOneWidget);
-        await tap('Marked product');
+        if (desktopCatalog) {
+          await tap('Oziq-ovqat');
+          final nextPage = find.byTooltip('Keyingi sahifa');
+          await tester.ensureVisible(nextPage);
+          await tester.tap(nextPage);
+          await tester.pumpAndSettle();
+          expect(
+            productQueries.any(
+              (query) => query['category'] == '21' && query['page'] == '2',
+            ),
+            isTrue,
+          );
+          await tap('Marked product');
+        } else {
+          await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+          await tester.pumpAndSettle();
+          expect(find.text('Tovar qidirish (F2)'), findsOneWidget);
+          await tap('Marked product');
+        }
         await tap('single');
         expect(find.text('Markirovka: Marked product'), findsOneWidget);
         final markField = find.descendant(
@@ -429,7 +462,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(removeLine);
         await tester.pumpAndSettle();
-        expect(find.text('Marked product'), findsNothing);
+        expect(
+          find.text('Marked product'),
+          desktopCatalog ? findsOneWidget : findsNothing,
+        );
 
         await tester.sendKeyEvent(LogicalKeyboardKey.f4);
         await tester.pumpAndSettle();
@@ -536,6 +572,8 @@ void main() {
         if (payment == 'card') {
           await tap('Hammasi Karta');
         } else if (payment == 'mixed') {
+          expect(find.text('0').hitTestable(), findsOneWidget);
+          expect(find.text('⌫').hitTestable(), findsOneWidget);
           final fields = dialogFields();
           await tester.enterText(fields.at(0), '7000');
           await tester.enterText(fields.at(1), '5000');

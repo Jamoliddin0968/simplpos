@@ -90,7 +90,7 @@ class InventoryCountRequest {
   const InventoryCountRequest(this.id, this.actualQuantity);
 
   final int id;
-  final String actualQuantity;
+  final String? actualQuantity;
 
   Json toJson() => _$InventoryCountRequestToJson(this);
 }
