@@ -25,13 +25,19 @@ class CashierHome extends ConsumerStatefulWidget {
 
 class _CashierHomeState extends ConsumerState<CashierHome> {
   bool busy = false;
-  bool showManagement = true;
+  late bool showManagement = android;
   bool get android => defaultTargetPlatform == TargetPlatform.android;
+
+  bool get supportsManagement => const {
+    TargetPlatform.android,
+    TargetPlatform.windows,
+    TargetPlatform.macOS,
+  }.contains(defaultTargetPlatform);
 
   void openManagement() => setState(() => showManagement = true);
 
   void signOut() {
-    showManagement = true;
+    showManagement = android;
     s.signOut();
   }
 
@@ -103,7 +109,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
     if (login.trim().isEmpty || password.isEmpty) {
       throw const PosError('Login va parolni kiriting.');
     }
-    await s.signIn(login.trim(), password, allowManagement: android);
+    await s.signIn(login.trim(), password, allowManagement: supportsManagement);
     password = '';
   });
 
@@ -247,7 +253,9 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
     if (s.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (android && s.canManageStore && (showManagement || !s.canUseRegister)) {
+    if (supportsManagement &&
+        s.canManageStore &&
+        (showManagement || !s.canUseRegister)) {
       return StoreManagement(
         key: ObjectKey(s.api),
         session: s,
@@ -266,14 +274,16 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
       return Terminal(
         key: ValueKey(scope),
         scope: scope,
-        onManagement: android && s.canManageStore ? openManagement : null,
+        onManagement: supportsManagement && s.canManageStore
+            ? openManagement
+            : null,
         onSignOut: signOut,
       );
     }
     if (s.register == null) {
       return Scaffold(
         body: card('Kassani tanlang', [
-          if (android && s.canManageStore)
+          if (supportsManagement && s.canManageStore)
             TextButton(
               onPressed: openManagement,
               child: const Text('Boshqaruv'),
@@ -301,7 +311,7 @@ class _CashierHomeState extends ConsumerState<CashierHome> {
         '${s.register!['name']} — ${existing == null ? 'smena yopiq' : 'smena #${s.shiftId}'}';
     return Scaffold(
       body: card(title, [
-        if (android && s.canManageStore)
+        if (supportsManagement && s.canManageStore)
           TextButton(onPressed: openManagement, child: const Text('Boshqaruv')),
         if (existing == null && update != null) updateButton(update!),
         if (existing != null) ...[

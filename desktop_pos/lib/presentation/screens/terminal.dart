@@ -601,6 +601,14 @@ class _TerminalState extends ConsumerState<Terminal> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (widget.onManagement case final open? when !android)
+              action(
+                'Boshqaruv',
+                busy || cart.lines.isNotEmpty || cart.pendingPayment.isNotEmpty
+                    ? null
+                    : open,
+                icon: Icons.dashboard_outlined,
+              ),
             action(
               'Cheklar',
               busy

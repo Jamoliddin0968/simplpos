@@ -408,6 +408,10 @@ void main() {
         expect(find.text('Kassani tanlang'), findsOneWidget);
         await tap('1-kassa');
         await tap('Smenani ochish');
+        await tap('Boshqaruv');
+        expect(find.text('Boshqaruv'), findsOneWidget);
+        await tap('Kassa');
+        expect(find.text('Cheklar'), findsOneWidget);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.f2);
         await tester.pumpAndSettle();

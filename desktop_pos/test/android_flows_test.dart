@@ -39,7 +39,7 @@ Future<void> start(WidgetTester tester, MockAdapter adapter) async {
 
 void main() {
   testWidgets(
-    'Android manager can view reports and create a product without a shift',
+    'Manager can view reports and create a product without a shift',
     (tester) async {
       final visited = <String>[];
       Json? created;
@@ -121,7 +121,11 @@ void main() {
       expect(visited, isNot(contains('/api/v1/cash-registers/')));
       expect(tester.takeException(), isNull);
     },
-    variant: android,
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
   );
 
   testWidgets(
